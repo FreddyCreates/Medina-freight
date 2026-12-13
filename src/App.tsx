@@ -39,6 +39,8 @@ import {
 } from './services/autopilotService';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
+import { PWAInstallButton } from './components/common/PWAInstallButton';
+import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { GoogleWorkspaceHub } from './components/workspace/GoogleWorkspaceHub';
 import { FoundryStudioView } from './components/foundry/FoundryStudioView';
 import { FoundryWorkflowBuilder } from './components/foundry/FoundryWorkflowBuilder';
@@ -47,6 +49,7 @@ import { ProjectManagementView } from './components/projects/ProjectManagementVi
 import { IncomingFolderScanner } from './components/incoming/IncomingFolderScanner';
 import { SideBySideInvoiceReview } from './components/review/SideBySideInvoiceReview';
 import { InvoicingHub } from './components/invoicing/InvoicingHub';
+import { BillingPipelineHub } from './components/invoicing/BillingPipelineHub';
 import { BillingEmailApproval } from './components/email/BillingEmailApproval';
 import { PaymentMatchingEngine } from './components/payments/PaymentMatchingEngine';
 import { CarrierComplianceDashboard } from './components/compliance/CarrierComplianceDashboard';
@@ -61,6 +64,7 @@ import { syncProjectToGoogleCalendarModule } from './services/calendarSyncServic
 import { CompanyProfile, FleetDriver, FreightEstimate } from './types';
 import { DEFAULT_COMPANY_PROFILE, INITIAL_FLEET_DRIVERS, INITIAL_FREIGHT_ESTIMATES } from './data/realFleetData';
 import { CompanyProfileModal } from './components/company/CompanyProfileModal';
+import { ClaimAccountModal } from './components/user/ClaimAccountModal';
 import { FleetDriversView } from './components/fleet/FleetDriversView';
 import { FreightEstimatesHub } from './components/estimates/FreightEstimatesHub';
 import { GeminiOmniAdminHub } from './components/agent/GeminiOmniAdminHub';
@@ -69,6 +73,7 @@ import { ApiMcpDeveloperPortal } from './components/api/ApiMcpDeveloperPortal';
 import { FreightAnalyticsDashboard } from './components/dashboard/FreightAnalyticsDashboard';
 import { safeLocalStorageSet } from './utils/storage';
 import { 
+  subscribeToAuthReady,
   subscribeToCollection, 
   saveDocumentToFirestore, 
   deleteDocumentFromFirestore, 
@@ -92,6 +97,17 @@ export default function App() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>('prj-1');
   const [isSidebarMobileOpen, setIsSidebarMobileOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [authState, setAuthState] = useState<{ authReady: boolean; uid: string | null }>({
+    authReady: false,
+    uid: null
+  });
+
+  useEffect(() => {
+    const unsubscribe = subscribeToAuthReady(({ authReady, user }) => {
+      setAuthState({ authReady, uid: user?.uid || null });
+    });
+    return () => unsubscribe();
+  }, []);
 
   const handleTabChange = (tab: string) => {
     setCurrentTab(tab);
@@ -101,23 +117,66 @@ export default function App() {
   // Real Company Profile & Authority State
   const [companyProfile, setCompanyProfile] = useState<CompanyProfile>(() => {
     const saved = localStorage.getItem('alvys_company_profile');
-    return saved ? JSON.parse(saved) : DEFAULT_COMPANY_PROFILE;
-  });
-  const [isCompanyModalOpen, setIsCompanyModalOpen] = useState(false);
-
-  // 4-Driver Medina Family Fleet & Memory Vault State
-  const [drivers, setDrivers] = useState<FleetDriver[]>(() => {
-    const saved = localStorage.getItem('alvys_medina_fleet_drivers_v4');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length === 4 && parsed.some((d: any) => d.name?.includes('Medina'))) {
+        if (parsed.companyName?.includes('Medina Freight') || !parsed.companyName || parsed.companyName === 'Your Carrier Name LLC') {
+          parsed.companyName = 'Green Express LLC';
+          parsed.dotNumber = '3892104';
+          parsed.mcNumber = 'TXDMV-009021927C';
+          parsed.city = 'Crowley';
+          parsed.state = 'TX';
+        }
+        return parsed;
+      } catch {}
+    }
+    return {
+      ...DEFAULT_COMPANY_PROFILE,
+      companyName: 'Green Express LLC',
+      dotNumber: '3892104',
+      mcNumber: 'TXDMV-009021927C',
+      city: 'Crowley',
+      state: 'TX'
+    };
+  });
+  const [isCompanyModalOpen, setIsCompanyModalOpen] = useState(false);
+
+  // 5-Driver Medina Family Fleet & Memory Vault State (Texas Intrastate)
+  const [drivers, setDrivers] = useState<FleetDriver[]>(() => {
+    const saved = localStorage.getItem('alvys_medina_fleet_drivers_v5');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length >= 5 && parsed.some((d: any) => d.name?.includes('Medina'))) {
           return parsed;
         }
       } catch {}
     }
     return INITIAL_FLEET_DRIVERS;
   });
+
+  // Claimed User Profile State (Medina Family Fleet Account Activation)
+  const [claimedDriverId, setClaimedDriverId] = useState<string | null>(() => {
+    return localStorage.getItem('green_express_claimed_driver_id_v1') || 'drv-jesus-medina';
+  });
+  const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
+
+  const claimedDriver = drivers.find(d => d.id === claimedDriverId) || drivers[0];
+
+  const handleClaimDriver = (driverId: string) => {
+    setClaimedDriverId(driverId);
+    safeLocalStorageSet('green_express_claimed_driver_id_v1', driverId);
+    const driver = drivers.find(d => d.id === driverId);
+    if (driver) {
+      saveSingletonToFirestore('active_claimed_user', {
+        driverId: driver.id,
+        name: driver.name,
+        role: driver.role,
+        truckNumber: driver.assignedTruckNumber,
+        claimedAt: new Date().toISOString()
+      });
+    }
+  };
 
   // Real Freight Estimates & Lane Quoting State
   const [estimates, setEstimates] = useState<FreightEstimate[]>(() => {
@@ -131,10 +190,9 @@ export default function App() {
     return INITIAL_FREIGHT_ESTIMATES;
   });
 
-  // Real Business State Persistence & Firestore Sync
+  // Real Business State Persistence
   useEffect(() => {
     safeLocalStorageSet('alvys_company_profile', companyProfile);
-    saveSingletonToFirestore('company_profile', companyProfile);
   }, [companyProfile]);
 
   useEffect(() => {
@@ -145,24 +203,29 @@ export default function App() {
     safeLocalStorageSet('alvys_freight_estimates', estimates);
   }, [estimates]);
 
-  // Firestore Live Listeners
+  // Firestore Live Listeners (gated on Auth readiness & verified sign-in)
   useEffect(() => {
+    if (!authState.authReady || !authState.uid) return;
+
+    const uid = authState.uid;
     const unsubEstimates = subscribeToCollection<FreightEstimate>('alvys_estimates', (items) => {
       if (items && items.length > 0) setEstimates(items);
-    });
+    }, uid);
     const unsubInvoices = subscribeToCollection<ProposedInvoice>('alvys_invoices', (items) => {
       if (items && items.length > 0) setInvoices(items);
-    });
+    }, uid);
     const unsubProjects = subscribeToCollection<Project>('alvys_projects', (items) => {
       if (items && items.length > 0) setProjects(items);
-    });
+    }, uid);
     const unsubDrivers = subscribeToCollection<FleetDriver>('alvys_drivers', (items) => {
       if (items && items.length > 0) setDrivers(items);
-    });
+    }, uid);
 
-    loadSingletonFromFirestore<CompanyProfile>('company_profile').then(profile => {
-      if (profile) setCompanyProfile(profile);
-    });
+    loadSingletonFromFirestore<CompanyProfile>('company_profile')
+      .then(profile => {
+        if (profile) setCompanyProfile(profile);
+      })
+      .catch(err => console.warn('Firestore profile sync warning:', err));
 
     return () => {
       unsubEstimates();
@@ -170,7 +233,7 @@ export default function App() {
       unsubProjects();
       unsubDrivers();
     };
-  }, []);
+  }, [authState.authReady, authState.uid]);
 
   const handleSaveCompanyProfile = (newProfile: CompanyProfile) => {
     setCompanyProfile(newProfile);
@@ -810,6 +873,7 @@ export default function App() {
 
   return (
     <div className="h-screen w-screen flex flex-col lg:flex-row bg-[#F5F5F7] text-gray-900 font-sans antialiased overflow-hidden select-none">
+      <OfflineIndicator />
       {/* Mobile Top App Header (Phone view only) */}
       <div className="lg:hidden flex items-center justify-between px-3.5 py-2.5 bg-gray-900 text-white shrink-0 border-b border-gray-800 z-30 shadow-xs">
         <div className="flex items-center gap-2.5">
@@ -822,27 +886,37 @@ export default function App() {
           </button>
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-md bg-emerald-500 text-gray-950 font-black text-[10px] flex items-center justify-center">
-              FS
+              GE
             </div>
             <div className="leading-tight text-left">
-              <span className="text-xs font-bold text-white block truncate max-w-[150px]">
+              <span className="text-xs font-bold text-white block truncate max-w-[130px]">
                 {companyProfile?.companyName || 'GREEN EXPRESS LLC'}
               </span>
               <span className="text-[9px] text-emerald-400 font-mono block">
-                USDOT #{companyProfile?.dotNumber || '3892019'}
+                USDOT #{companyProfile?.dotNumber || '3892104'}
               </span>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5">
+          <PWAInstallButton variant="compact" />
+          {/* Mobile Claim Account Button */}
+          <button
+            onClick={() => setIsClaimModalOpen(true)}
+            className="px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+            title="Claim or switch active driver profile"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+            <span className="truncate max-w-[90px]">{claimedDriver ? claimedDriver.name.split(' ')[0] : 'Claim Account'}</span>
+          </button>
+
           <button
             onClick={() => setIsCompanyModalOpen(true)}
             className="p-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors cursor-pointer text-xs flex items-center gap-1"
             title="Company Authority Profile"
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span className="text-[10px] hidden sm:inline">Settings</span>
           </button>
         </div>
       </div>
@@ -860,6 +934,8 @@ export default function App() {
           activeAgentsCount={agents.filter(a => a.status === 'active').length}
           complianceAlertsCount={complianceAlertsCount}
           companyProfile={companyProfile}
+          claimedDriver={claimedDriver}
+          onOpenClaimModal={() => setIsClaimModalOpen(true)}
           autoPilotActive={autoPilotConfig.enabled}
           onOpenWindowsModal={() => setIsWindowsModalOpen(true)}
           onOpenCompanyModal={() => setIsCompanyModalOpen(true)}
@@ -869,8 +945,29 @@ export default function App() {
           onToggleCollapse={() => setIsSidebarCollapsed(prev => !prev)}
         />
 
-        {/* Dynamic Route View */}
-        <main className="flex-1 flex flex-col overflow-y-auto custom-scrollbar p-2.5 sm:p-4 lg:p-6 pb-24 lg:pb-6 bg-[#F5F5F7]">
+        {/* Header & Dynamic Route View */}
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+          <Header
+            currentTab={currentTab}
+            onTabChange={handleTabChange}
+            collaborators={collaborators}
+            windowsConfig={windowsConfig}
+            companyProfile={companyProfile}
+            claimedDriver={claimedDriver}
+            onOpenClaimModal={() => setIsClaimModalOpen(true)}
+            onOpenWindowsModal={() => setIsWindowsModalOpen(true)}
+            onOpenCompanyModal={() => setIsCompanyModalOpen(true)}
+            onQuickGeneratePDF={handleQuickDownloadPDF}
+            activeAgentsCount={agents.filter(a => a.status === 'active').length}
+            autoPilotEnabled={autoPilotConfig.enabled}
+            onToggleMobileSidebar={() => setIsSidebarMobileOpen(prev => !prev)}
+          />
+
+          <main className={`flex-1 flex flex-col custom-scrollbar bg-[#F5F5F7] ${
+            currentTab === 'gemini-admin'
+              ? 'p-0 pb-16 lg:pb-0 h-full overflow-hidden'
+              : 'overflow-y-auto p-2.5 sm:p-4 lg:p-6 pb-24 lg:pb-6'
+          }`}>
           {currentTab === 'dashboard' && (
             <FreightAnalyticsDashboard
               projects={projects}
@@ -882,7 +979,7 @@ export default function App() {
             />
           )}
 
-          {(currentTab === 'estimates' || currentTab === 'invoicing') && (
+          {(currentTab === 'estimates' || currentTab === 'quotes') && (
             <FreightEstimatesHub
               estimates={estimates}
               invoices={invoices}
@@ -896,6 +993,7 @@ export default function App() {
               onAddInvoice={(inv) => setInvoices(prev => [inv, ...prev])}
               onUpdateInvoice={(inv) => setInvoices(prev => prev.map(i => i.id === inv.id ? inv : i))}
               onNavigateToTab={setCurrentTab}
+              onOpenPDFSummaryModal={setSelectedPDFProject}
             />
           )}
 
@@ -1017,71 +1115,18 @@ export default function App() {
             />
           )}
 
-          {currentTab === 'scanner' && (
-            <IncomingFolderScanner
-              scannedDocs={scannedDocs}
-              projects={projects}
-              windowsConfig={windowsConfig}
-              onSelectDocForReview={(docId, projId) => {
-                if (projId) setSelectedProjectId(projId);
-              }}
-              onAddScannedDoc={handleAddScannedDoc}
-              onNavigateToStep={handleNavigateToStep}
-              onQuickSimulateBatch={handleSimulateBatchScan}
-            />
-          )}
-
-          {currentTab === 'review' && (
-            <SideBySideInvoiceReview
+          {(currentTab === 'billing-pipeline' || ['invoicing', 'scanner', 'review', 'email', 'payments'].includes(currentTab)) && (
+            <BillingPipelineHub
               invoices={invoices}
               scannedDocs={scannedDocs}
               projects={projects}
-              selectedProjectId={selectedProjectId}
+              remittances={remittances}
+              emails={emails}
+              companyProfile={companyProfile}
               onUpdateInvoice={handleUpdateInvoice}
               onApproveInvoice={handleApproveInvoice}
-              onNavigateToStep={handleNavigateToStep}
-            />
-          )}
-
-          {currentTab === 'invoicing' && (
-            <InvoicingHub
-              invoices={invoices}
-              projects={projects}
-              companyProfile={companyProfile}
-              onNavigateToStep={handleNavigateToStep}
-              onUpdateInvoiceStatus={(id, status) => {
-                setInvoices(prev => prev.map(inv => inv.id === id ? { ...inv, status } : inv));
-              }}
-              onMigrateFromMyInvoice={(migrated) => setInvoices(prev => [...migrated, ...prev])}
               onAddInvoice={(newInv) => setInvoices(prev => [newInv, ...prev])}
-              onDeleteInvoice={handleDeleteInvoice}
-              onAddProject={handleAddProject}
-            />
-          )}
-
-          {currentTab === 'email' && (
-            <BillingEmailApproval
-              emails={emails}
-              invoices={invoices}
-              projects={projects}
-              selectedProjectId={selectedProjectId}
-              onApproveAndSendEmail={handleApproveAndSendEmail}
-              onUpdateEmail={(e) => setEmails(prev => prev.map(item => item.id === e.id ? e : item))}
-              onUpdateInvoice={handleUpdateInvoice}
-              onAddComment={handleAddComment}
-              onAddExecutionLog={(log) => setExecutionLogs(prev => [log, ...prev])}
-              onNavigateToStep={handleNavigateToStep}
-            />
-          )}
-
-          {currentTab === 'payments' && (
-            <PaymentMatchingEngine
-              remittances={remittances}
-              invoices={invoices}
-              projects={projects}
-              onConfirmPayment={handleConfirmPayment}
-              onAddRemittance={(r) => setRemittances(prev => [r, ...prev])}
-              onNavigateToStep={setCurrentTab}
+              onNavigateToTab={handleNavigateToStep}
             />
           )}
 
@@ -1131,6 +1176,7 @@ export default function App() {
           )}
         </main>
       </div>
+    </div>
 
       {/* PDF Summary Packet Viewer & Export Modal */}
       {selectedPDFProject && (
@@ -1159,6 +1205,15 @@ export default function App() {
         config={windowsConfig}
         onUpdateConfig={setWindowsConfig}
         onTriggerManualScan={handleSimulateBatchScan}
+      />
+
+      {/* Claim Account Modal */}
+      <ClaimAccountModal
+        isOpen={isClaimModalOpen}
+        onClose={() => setIsClaimModalOpen(false)}
+        drivers={drivers}
+        claimedDriverId={claimedDriverId}
+        onClaimDriver={handleClaimDriver}
       />
 
       {/* Mobile App Native Bottom Navigation Bar (Phone view only) */}
@@ -1194,13 +1249,13 @@ export default function App() {
         </button>
 
         <button
-          onClick={() => handleTabChange('projects')}
+          onClick={() => handleTabChange('workspace')}
           className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition-all cursor-pointer ${
-            currentTab === 'projects' ? 'text-emerald-700 font-bold bg-emerald-50 border border-emerald-200/60' : 'text-gray-500 hover:text-gray-900'
+            currentTab === 'workspace' ? 'text-emerald-700 font-bold bg-emerald-50 border border-emerald-200/60' : 'text-gray-500 hover:text-gray-900'
           }`}
         >
-          <FolderKanban className="w-4 h-4" />
-          <span>Dispatch</span>
+          <Building2 className="w-4 h-4" />
+          <span>Workspace</span>
         </button>
 
         <button

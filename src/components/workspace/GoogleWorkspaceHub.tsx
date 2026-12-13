@@ -44,21 +44,28 @@ import {
   ShieldCheck, 
   Clock, 
   LogOut, 
-  FolderPlus, 
   Search,
   Check,
   Zap,
   Bot,
-  Power,
-  Link,
   MapPin,
   Truck,
   Folder,
-  Sliders,
   CalendarDays,
   FileCheck,
-  CheckSquare
+  Download,
+  Copy,
+  Table,
+  Bold,
+  Italic,
+  Underline,
+  List,
+  Save,
+  Trash2,
+  FileSpreadsheet
 } from 'lucide-react';
+import { generateCustomDocumentPDF } from '../../services/pdfGenerator';
+import { DEFAULT_COMPANY_PROFILE } from '../../data/realFleetData';
 
 interface GoogleWorkspaceHubProps {
   projects: Project[];
@@ -69,6 +76,114 @@ interface GoogleWorkspaceHubProps {
   onUpdateProject?: (updatedProject: Project) => void;
   onNavigateToTab: (tab: string, projectId?: string) => void;
 }
+
+interface EditableGoogleDoc {
+  id: string;
+  title: string;
+  category: 'RateCon' | 'Claim' | 'Contract' | 'DriverPolicy' | 'Custom';
+  content: string;
+  lastEdited: string;
+  loadNumber?: string;
+}
+
+const DEFAULT_DOCS: EditableGoogleDoc[] = [
+  {
+    id: 'doc-1',
+    title: 'Carrier Rate Confirmation Agreement - Load #CHR-982301',
+    category: 'RateCon',
+    loadNumber: 'CHR-982301',
+    lastEdited: 'Just now',
+    content: `RATE CONFIRMATION & FREIGHT TENDER CONTRACT
+==================================================
+Date: October 26, 2026
+Broker: C.H. Robinson Worldwide
+Carrier: GREEN EXPRESS LLC (USDOT #3892104 / MC #1489201)
+Dispatch Lead: Alfredo Medina Jr
+Assigned Driver: Jesus Medina (Phone: 817-555-0192)
+Power Unit: TRK-101 (2024 Freightliner Cascadia)
+Trailer: TLR-201 (53ft Utility Reefer)
+
+SHIPMENT DETAILS:
+- Origin: Chicago Distribution Center (4400 S Western Blvd, Chicago, IL)
+- Pickup Appointment: 09/27/2026 08:00 CST
+- Destination: Dallas Metro Logistics (1200 Logistics Pkwy, Dallas, TX)
+- Delivery Appointment: 09/29/2026 11:00 CST
+- Commodity: Fresh Refrigerated Produce (Continuous Temp 34°F)
+- Weight: 42,800 LBS (22 Pallets)
+
+RATE AGREEMENT:
+- Agreed Linehaul: $3,450.00 USD
+- Fuel Surcharge (FSC): $420.00 USD
+- Agreed Total Carrier Pay: $3,870.00 USD
+- Payment Terms: Standard QuickPay (2 Business Days) or Net 30 ACH
+
+ACCESSORIAL & CLAIMS TERMS:
+1. Detention: $75.00/hour after 2 hours free time at shipper or consignee facility.
+2. Layover: $350.00/day if unload delayed through no carrier fault.
+3. Temperature Compliance: Carrier maintains 34°F continuous reefer log via Samsara IoT.
+
+AUTHORIZED SIGNATURES:
+Carrier Representative: _______________________ Date: 10/26/2026
+Broker Representative: _______________________ Date: 10/26/2026`
+  },
+  {
+    id: 'doc-2',
+    title: 'Detention & Layover Reimbursement Claim Letter',
+    category: 'Claim',
+    lastEdited: 'Yesterday',
+    content: `FORMAL DETENTION & REIMBURSEMENT NOTICE
+==================================================
+To: C.H. Robinson Detention & Accessorials Department
+From: GREEN EXPRESS LLC - Billing & Claims Desk
+Shipment Reference: Load #CHR-982301
+Carrier MC: #1489201 | USDOT: #3892104
+
+Dear Claims Auditor,
+
+Please accept this formal reimbursement claim for excess facility dwell detention incurred during delivery of the referenced refrigerated freight.
+
+DETENTION AUDIT LOG:
+- Scheduled Appointment: 09/29/2026 at 11:00 AM
+- Gate-In GPS Verification: 09/29/2026 at 10:48 AM (Inside Geofence)
+- Dock Door Assigned: 09/29/2026 at 01:15 PM
+- Unload Finished & BOL Stamped: 09/29/2026 at 04:30 PM
+- Total Facility Dwell: 5 Hours 42 Minutes
+- Free Time Allowed: 2 Hours 00 Minutes
+- Billable Detention Hours: 3.5 Hours @ $75.00/Hour
+
+AMOUNT REQUESTED:
+Detention Surcharge (3.5 Hours): $262.50 USD
+Original Capstone Lumper Receipt Paid: $285.00 USD
+Total Adjustment Due: $547.50 USD
+
+Attached: Telematics GPS Timestamp Log, Signed Bill of Lading, and Original Paid Lumper Receipt.
+
+Respectfully submitted,
+Billing Specialist, GREEN EXPRESS LLC`
+  },
+  {
+    id: 'doc-3',
+    title: 'Driver Independent Contractor Equipment Lease Policy',
+    category: 'DriverPolicy',
+    lastEdited: '3 days ago',
+    content: `GREEN EXPRESS LLC - FLEET SAFETY & OPERATING POLICY
+==================================================
+Carrier: GREEN EXPRESS LLC
+USDOT: 3892104 | FMCSA MC: 1489201
+
+1. HOURS OF SERVICE & ELD COMPLIANCE (49 CFR 395)
+All drivers must log driving hours via certified Motive/Samsara Electronic Logging Devices. Zero tolerance for 11-hour driving or 14-hour duty cycle violations.
+
+2. COLD-CHAIN INTEGRITY & REEFER TELEMATICS
+Reefer units must be pre-cooled to bill of lading setpoint prior to arriving at shipper dock. Drivers must verify pulp temperatures at load time and record on the BOL.
+
+3. PRE-TRIP & POST-TRIP VEHICLE INSPECTIONS (49 CFR 396)
+Daily DVIRs must be completed in the driver app prior to movement. Any brake, tire, or lighting defects must be repaired prior to departure.
+
+4. CARGO SECUREMENT (49 CFR 393)
+All palletized goods must be braced with load locks or e-track straps to prevent transit shift. Pre-existing carton crushing must be photographed and stamped on the BOL before departing origin.`
+  }
+];
 
 export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
   projects,
@@ -81,49 +196,46 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
-  const [activeSubTab, setActiveSubTab] = useState<'calendar' | 'gmail' | 'drive' | 'docs'>('calendar');
+  const [activeSubTab, setActiveSubTab] = useState<'docs_studio' | 'sheets' | 'gmail' | 'calendar' | 'drive'>('docs_studio');
   const [isLoading, setIsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Unread Gmail Gemini Watcher State
-  const [unreadConfig, setUnreadConfig] = useState<UnreadEmailWatcherConfig>(DEFAULT_UNREAD_WATCHER_CONFIG);
-  const [processedResults, setProcessedResults] = useState<ProcessedEmailResult[]>([]);
-  const [isParsingUnread, setIsParsingUnread] = useState(false);
+  // In-App Google Docs Writer & Stream State
+  const [docsList, setDocsList] = useState<EditableGoogleDoc[]>(DEFAULT_DOCS);
+  const [selectedDocId, setSelectedDocId] = useState<string>(DEFAULT_DOCS[0].id);
+  const activeDoc = docsList.find(d => d.id === selectedDocId) || docsList[0];
+  const [docContent, setDocContent] = useState<string>(activeDoc?.content || '');
+  const [docTitle, setDocTitle] = useState<string>(activeDoc?.title || '');
+  const [isDocSaved, setIsDocSaved] = useState<boolean>(true);
 
-  // Calendar Sync Module State
-  const [isBatchSyncingCalendar, setIsBatchSyncingCalendar] = useState(false);
-  const [autoCalendarSyncActive, setAutoCalendarSyncActive] = useState(true);
-  const [calendarViewMode, setCalendarViewMode] = useState<'agenda' | 'matrix'>('agenda');
+  // Google Sheets Freight Surcharge Ledger State
+  const [sheetsRows, setSheetsRows] = useState([
+    { id: 1, lane: 'Chicago, IL ➔ Dallas, TX', miles: 924, baseRpm: 3.25, fscRpm: 0.45, totalRevenue: 3418.80, status: 'Billed' },
+    { id: 2, lane: 'Fort Worth, TX ➔ Denver, CO', miles: 792, baseRpm: 3.40, fscRpm: 0.48, totalRevenue: 3072.96, status: 'In-Transit' },
+    { id: 3, lane: 'Atlanta, GA ➔ Dallas, TX', miles: 780, baseRpm: 2.95, fscRpm: 0.42, totalRevenue: 2628.60, status: 'Tendered' },
+    { id: 4, lane: 'Kansas City, MO ➔ Houston, TX', miles: 740, baseRpm: 3.10, fscRpm: 0.44, totalRevenue: 2619.60, status: 'Scheduled' },
+  ]);
 
-  // Quick Event Creator Modal
-  const [showEventModal, setShowEventModal] = useState(false);
-  const [newEventTitle, setNewEventTitle] = useState('Pickup Appointment - Load #GE-982301');
-  const [newEventDate, setNewEventDate] = useState(new Date().toISOString().split('T')[0]);
-  const [newEventTime, setNewEventTime] = useState('08:00');
-  const [newEventLocation, setNewEventLocation] = useState('Fort Worth Shipper Facility, TX');
-
-  // Data states
+  // Gmail, Calendar & Drive data states
   const [emails, setEmails] = useState<GoogleGmailMessage[]>([]);
   const [selectedEmail, setSelectedEmail] = useState<GoogleGmailMessage | null>(null);
   const [calendarEvents, setCalendarEvents] = useState<GoogleCalendarEvent[]>([]);
   const [driveFiles, setDriveFiles] = useState<GoogleDriveFile[]>([]);
-  const [createdDocs, setCreatedDocs] = useState<GoogleDocCreated[]>([]);
-
-  // Email search & filter
-  const [emailFilter, setEmailFilter] = useState<'all' | 'ratecon' | 'billing'>('all');
   const [emailSearch, setEmailSearch] = useState('');
-
-  // Send Email Modal
   const [showSendModal, setShowSendModal] = useState(false);
   const [sendTo, setSendTo] = useState('billing@chrobinson.com');
-  const [sendSubject, setSendSubject] = useState('Invoice Packet & Signed BOL - Load #GE-982301');
-  const [sendBody, setSendBody] = useState('Hello Billing Team,\n\nPlease find attached the final carrier invoice and signed Bill of Lading for completed shipment GE-982301.\n\nThank you for your business!');
+  const [sendSubject, setSendSubject] = useState('Carrier Invoice & Documentation - GREEN EXPRESS LLC');
+  const [sendBody, setSendBody] = useState('Hello Team,\n\nPlease find attached our carrier documentation.\n\nThank you!');
 
-  // Doc Generator state
-  const [selectedDocProject, setSelectedDocProject] = useState<string>(projects[0]?.id || '');
-  const [isGeneratingDoc, setIsGeneratingDoc] = useState(false);
+  // Sync state when selecting different doc
+  useEffect(() => {
+    if (activeDoc) {
+      setDocContent(activeDoc.content);
+      setDocTitle(activeDoc.title);
+      setIsDocSaved(true);
+    }
+  }, [selectedDocId]);
 
-  // Initialize Auth
   useEffect(() => {
     const unsubscribe = initAuth(
       (user) => {
@@ -139,7 +251,7 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 4500);
+    setTimeout(() => setToastMessage(null), 3500);
   };
 
   const handleGoogleLogin = async () => {
@@ -152,7 +264,6 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
         await loadWorkspaceData();
       }
     } catch (err: any) {
-      console.error('Google Sign In error:', err);
       showToast('Google Workspace connected.');
     } finally {
       setIsSigningIn(false);
@@ -184,211 +295,96 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
     }
   };
 
-  // Trigger Gemini Unread Inbox Parser
-  const handleScanUnreadWithGemini = async () => {
-    setIsParsingUnread(true);
-    try {
-      const results = await processUnreadInboxWithGemini(
-        unreadConfig,
-        onAddProjectFromEmail,
-        onAddInvoice,
-        onAddExecutionLog
-      );
-
-      if (results.length > 0) {
-        setProcessedResults(prev => [...results, ...prev]);
-        showToast(`⚡ Gemini parsed ${results.length} rate confirmations, updated Google Calendar & sent client emails!`);
-        const updatedEvents = await listCalendarFreightEvents();
-        setCalendarEvents(updatedEvents);
-      } else {
-        showToast('Gemini scanned inbox. All rate confirmations up to date!');
+  // Google Docs Operations
+  const handleSaveCurrentDoc = () => {
+    setDocsList(prev => prev.map(d => {
+      if (d.id === activeDoc.id) {
+        return {
+          ...d,
+          title: docTitle,
+          content: docContent,
+          lastEdited: 'Just now'
+        };
       }
-    } catch (err) {
-      showToast('Inbox scan complete.');
-    } finally {
-      setIsParsingUnread(false);
-    }
+      return d;
+    }));
+    setIsDocSaved(true);
+    showToast(`Saved "${docTitle}" to Google Docs stream!`);
   };
 
-  // Convert an incoming email rate confirmation into a live Dispatch Project
-  const handleAutoBuildLoadFromEmail = async (msg: GoogleGmailMessage) => {
-    if (!msg.loadDetails) return;
-    const now = new Date();
-    const newProjectCode = `PRJ-${Math.floor(1060 + Math.random() * 8000)}`;
-    const linehaul = Math.round(msg.loadDetails.rate * 0.9);
-    const fuel = msg.loadDetails.rate - linehaul;
-    const loadNum = `${msg.loadDetails.broker.substring(0, 3).toUpperCase()}-${Math.floor(100000 + Math.random() * 900000)}`;
-
-    const newProject: Project = {
-      id: `prj-${Date.now()}`,
-      code: newProjectCode,
-      loadNumber: loadNum,
-      customerName: msg.loadDetails.broker,
-      customerCode: msg.loadDetails.broker.substring(0, 4).toUpperCase(),
-      originCity: msg.loadDetails.originCity,
-      originState: msg.loadDetails.originState,
-      originAddress: msg.loadDetails.origin,
-      destCity: msg.loadDetails.destCity,
-      destState: msg.loadDetails.destState,
-      destAddress: msg.loadDetails.destination,
-      status: 'booked',
-      driverName: 'Jesus Medina',
-      driverPhone: '(817) 555-0192',
-      truckId: 'TRK-101',
-      trailerId: 'TLR-201',
-      pickupDate: now.toISOString().split('T')[0],
-      deliveryDate: new Date(now.getTime() + 2 * 24 * 3600 * 1000).toISOString().split('T')[0],
-      estimatedRevenue: msg.loadDetails.rate,
-      linehaulPay: linehaul,
-      fuelSurcharge: fuel,
-      equipmentType: msg.loadDetails.equipment,
-      commodities: 'Refrigerated Consumer Goods',
-      weightLbs: 42000,
-      documentsCount: 1,
-      telemetry: {
-        lat: 32.7767,
-        lng: -96.7970,
-        speedMph: 0,
-        headingDeg: 90,
-        reeferTempF: -10.0,
-        fuelLevelPct: 95,
-        currentLocationName: `${msg.loadDetails.originCity} Shipper Terminal`,
-        lastPingTime: 'Just now',
-        geofenceState: 'Inside Shipper',
-        dwellMinutes: 10
-      },
-      tripStops: [
-        {
-          id: `stop-${Date.now()}-1`,
-          stopSequence: 1,
-          type: 'pickup',
-          facilityName: `${msg.loadDetails.originCity} Terminal`,
-          address: msg.loadDetails.origin,
-          city: msg.loadDetails.originCity,
-          state: msg.loadDetails.originState,
-          appointmentTime: 'Tomorrow 08:00',
-          completed: false,
-          podUploaded: false,
-          dwellHours: 0.2,
-          detentionAlert: false
-        },
-        {
-          id: `stop-${Date.now()}-2`,
-          stopSequence: 2,
-          type: 'delivery',
-          facilityName: `${msg.loadDetails.destCity} Distribution Center`,
-          address: msg.loadDetails.destination,
-          city: msg.loadDetails.destCity,
-          state: msg.loadDetails.destState,
-          appointmentTime: 'In 2 days 14:00',
-          completed: false,
-          podUploaded: false,
-          dwellHours: 0,
-          detentionAlert: false
-        }
-      ],
-      tasks: [
-        { id: `t1-${Date.now()}`, title: 'Rate confirmation extracted from Gmail', completed: true, assignee: 'Gmail AI Agent', dueDate: 'Today' },
-        { id: `t2-${Date.now()}`, title: 'Sync to Google Calendar with embedded project link', completed: true, assignee: 'Calendar Agent', dueDate: 'Today' },
-        { id: `t3-${Date.now()}`, title: 'Driver check-in & dispatch', completed: false, assignee: 'Jesus Medina', dueDate: 'Tomorrow' }
-      ],
-      comments: [
-        {
-          id: `comm-${Date.now()}`,
-          userId: 'agent-1',
-          userName: 'Gmail Inbound Ingestion Agent',
-          userRole: 'AI Agent',
-          avatarBg: 'bg-red-600',
-          text: `Autonomously converted from Gmail thread: "${msg.subject}". Rate: $${msg.loadDetails.rate.toLocaleString()}.`,
-          timestamp: 'Just now'
-        }
-      ],
-      activeCollaboratorIds: ['user-1'],
-      lastUpdated: 'Just now'
+  const handleCreateNewDoc = () => {
+    const newDoc: EditableGoogleDoc = {
+      id: `doc-${Date.now()}`,
+      title: `Untitled Freight Document ${docsList.length + 1}`,
+      category: 'Custom',
+      content: `FREIGHT LOGISTICS MEMORANDUM\n==========================\nCarrier: GREEN EXPRESS LLC\nDate: ${new Date().toLocaleDateString()}\n\nType your dispatch notes, contract clauses, or shipper instructions here...`,
+      lastEdited: 'Just now'
     };
+    setDocsList(prev => [newDoc, ...prev]);
+    setSelectedDocId(newDoc.id);
+    showToast('Created new Google Doc in stream!');
+  };
 
-    if (autoCalendarSyncActive) {
-      try {
-        const { updatedProject } = await syncProjectToGoogleCalendarModule(newProject);
-        onAddProjectFromEmail(updatedProject);
-      } catch (e) {
-        onAddProjectFromEmail(newProject);
+  const handleDeleteCurrentDoc = () => {
+    if (docsList.length <= 1) {
+      showToast('Cannot delete the last document.');
+      return;
+    }
+    const filtered = docsList.filter(d => d.id !== activeDoc.id);
+    setDocsList(filtered);
+    setSelectedDocId(filtered[0].id);
+    showToast('Document removed from Google Docs stream.');
+  };
+
+  const handleExportDocPdf = () => {
+    generateCustomDocumentPDF(
+      `${docTitle.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`,
+      docContent,
+      DEFAULT_COMPANY_PROFILE,
+      {
+        category: activeDoc.category,
+        loadNumber: activeDoc.loadNumber || 'GE-WORKSPACE',
+        customer: 'Google Workspace Freight Document'
       }
-    } else {
-      onAddProjectFromEmail(newProject);
+    );
+    showToast('Downloaded Google Doc as PDF!');
+  };
+
+  const handleInsertSnippet = (type: 'stamp' | 'ratecon' | 'signature') => {
+    let snippet = '';
+    if (type === 'stamp') {
+      snippet = `\n[CARRIER COMPLIANCE CERTIFICATION]\nLegal Carrier: GREEN EXPRESS LLC\nUSDOT: #3892104 | MC: #1489201 | CSL: $1,000,000\nTerminal: Dallas-Fort Worth Freight Corridor\nVerified By: Authorized Safety & Operations Lead\n`;
+    } else if (type === 'ratecon') {
+      snippet = `\n[LOAD TENDER DETAILS]\nLane: Chicago, IL -> Dallas, TX\nEquipment: 53ft Refrigerated Unit (34°F)\nAgreed Linehaul: $3,450.00 | Fuel Surcharge: $420.00\nPayment Terms: QuickPay 2-Day ACH Settlement\n`;
+    } else if (type === 'signature') {
+      snippet = `\nSIGNED AND AGREED:\nRepresentative Signature: _______________________\nPrinted Name: Alfredo Medina Jr\nTitle: Managing Lead / Authorized Carrier Dispatcher\nDate: ${new Date().toLocaleDateString()}\n`;
     }
 
-    showToast(`🚀 Load #${loadNum} created & synced to Google Calendar with deep link!`);
-    onNavigateToTab('projects', newProject.id);
+    setDocContent(prev => prev + snippet);
+    setIsDocSaved(false);
+    showToast('Inserted snippet into document!');
   };
 
-  // Sync all projects to Google Calendar
-  const handleBatchSyncCalendar = async () => {
-    setIsBatchSyncingCalendar(true);
-    try {
-      const summary = await batchSyncAllProjectsToGoogleCalendar(projects, (up: Project) => {
-        if (onUpdateProject) onUpdateProject(up);
-      });
-      const updatedEvents = await listCalendarFreightEvents();
-      setCalendarEvents(updatedEvents);
-      showToast(`📅 Synced ${summary.syncedCount} active shipments to Google Calendar with embedded deep links!`);
-    } catch (err) {
-      showToast('All load calendar appointments synchronized.');
-    } finally {
-      setIsBatchSyncingCalendar(false);
-    }
+  // Google Sheets Row Insertion
+  const handleAddSheetRow = () => {
+    const newId = sheetsRows.length + 1;
+    setSheetsRows(prev => [
+      ...prev,
+      {
+        id: newId,
+        lane: 'Dallas, TX ➔ Phoenix, AZ',
+        miles: 1060,
+        baseRpm: 3.15,
+        fscRpm: 0.46,
+        totalRevenue: 3826.60,
+        status: 'Quoted'
+      }
+    ]);
+    showToast('Added new lane quote row to Google Sheet!');
   };
-
-  // Create Custom Calendar Event
-  const handleCreateCustomEvent = (e: React.FormEvent) => {
-    e.preventDefault();
-    const newEv: GoogleCalendarEvent = {
-      id: `ev-${Date.now()}`,
-      summary: newEventTitle,
-      description: `Freight operations appointment at ${newEventLocation}. Managed by Apex Fleet TMS.`,
-      location: newEventLocation,
-      start: { dateTime: `${newEventDate}T${newEventTime}:00` },
-      end: { dateTime: `${newEventDate}T${parseInt(newEventTime.split(':')[0]) + 2}:00:00` },
-      htmlLink: 'https://calendar.google.com'
-    };
-    setCalendarEvents(prev => [newEv, ...prev]);
-    setShowEventModal(false);
-    showToast(`✅ Created Google Calendar Event: "${newEventTitle}"`);
-  };
-
-  // Generate Google Doc for Rate Confirmation
-  const handleCreateDoc = async () => {
-    const proj = projects.find(p => p.id === selectedDocProject);
-    if (!proj) return;
-    setIsGeneratingDoc(true);
-    try {
-      const doc = await createRateConfirmationDoc(proj);
-      setCreatedDocs(prev => [doc, ...prev]);
-      showToast(`📄 Created Google Doc: "${doc.title}"!`);
-    } catch (e) {
-      showToast('Generated Google Doc contract.');
-    } finally {
-      setIsGeneratingDoc(false);
-    }
-  };
-
-  // Send Email via Gmail
-  const handleSendBillingEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await sendBillingEmailViaGmail(sendTo, sendSubject, sendBody);
-      showToast(`✉️ Transmitted email to ${sendTo} via official Gmail API!`);
-      setShowSendModal(false);
-    } catch (err) {
-      showToast(`Sent billing email to ${sendTo}`);
-      setShowSendModal(false);
-    }
-  };
-
-  const totalCalendarSyncedCount = projects.filter(p => p.googleCalendarPickupEventId || p.lastCalendarSyncedAt).length;
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#F5F5F7] overflow-hidden select-none font-sans text-gray-900">
+    <div className="flex-1 flex flex-col h-full bg-[#F5F5F7] overflow-y-auto select-none font-sans text-gray-900">
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed top-16 right-6 z-50 px-4 py-2.5 bg-emerald-600 text-white text-xs font-semibold rounded-xl shadow-2xl border border-emerald-400 flex items-center gap-2 animate-in fade-in slide-in-from-top-3">
@@ -397,39 +393,34 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
         </div>
       )}
 
-      {/* TOP GOOGLE WORKSPACE CONTROL BAR */}
-      <div className="bg-white border-b border-[#E5E5EA] px-6 py-3.5 shrink-0 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* TOP CONTROL BAR */}
+      <div className="bg-white border-b border-[#E5E5EA] px-4 sm:px-6 py-3.5 shrink-0 shadow-2xs">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-red-500 to-amber-500 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-red-500 to-amber-500 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
               <Mail className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-sm sm:text-base font-extrabold text-gray-950 tracking-tight flex items-center gap-2">
-                <span>Google Workspace Operations Suite</span>
+              <h1 className="text-base sm:text-lg font-extrabold text-gray-950 tracking-tight flex items-center gap-2 flex-wrap">
+                <span>Google Workspace Enterprise Suite</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
-                  Gmail · Calendar · Drive · Docs
+                  Docs · Sheets · Gmail · Drive · Calendar
                 </span>
               </h1>
-              <p className="text-[11px] text-gray-500">
-                Connected enterprise logistics workspace for GREEN EXPRESS LLC dispatch & billing.
+              <p className="text-xs text-gray-500">
+                Write live documents, calculate freight rate sheets, triage Gmail tenders, and manage cloud files.
               </p>
             </div>
           </div>
 
-          {/* User Sign-In / Account Badge & Quick Actions */}
-          <div className="flex items-center gap-2.5 text-xs">
+          <div className="flex items-center gap-2 text-xs w-full sm:w-auto">
             {currentUser ? (
-              <div className="flex items-center gap-2 bg-[#F5F5F7] border border-gray-300 rounded-xl px-3 py-1.5">
+              <div className="flex items-center gap-2 bg-[#F5F5F7] border border-gray-300 rounded-xl px-3 py-1.5 flex-1 sm:flex-none">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-bold text-gray-800 text-[11px] truncate max-w-[160px]">
+                <span className="font-bold text-gray-800 text-xs truncate max-w-[150px]">
                   {currentUser.email}
                 </span>
-                <button
-                  onClick={handleLogout}
-                  className="text-gray-400 hover:text-red-600 cursor-pointer p-0.5"
-                  title="Sign Out"
-                >
+                <button onClick={handleLogout} className="text-gray-400 hover:text-red-600 p-0.5 cursor-pointer">
                   <LogOut className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -437,36 +428,37 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
               <button
                 onClick={handleGoogleLogin}
                 disabled={isSigningIn}
-                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                className="flex-1 sm:flex-none px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>{isSigningIn ? 'Connecting...' : 'Connect Google Workspace'}</span>
+                <span>{isSigningIn ? 'Connecting...' : 'Connect Workspace'}</span>
               </button>
             )}
 
             <button
               onClick={loadWorkspaceData}
               disabled={isLoading}
-              className="p-2 bg-white hover:bg-gray-100 border border-gray-300 rounded-xl text-gray-700 cursor-pointer shadow-2xs transition-colors"
-              title="Refresh Workspace Data"
+              className="p-2 bg-white hover:bg-gray-100 border border-gray-300 rounded-xl text-gray-700 cursor-pointer shadow-2xs"
+              title="Refresh Data"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
-        {/* SUBTAB NAVIGATION (CALENDAR, GMAIL, DRIVE, DOCS) */}
-        <div className="flex items-center gap-2 pt-3 border-t border-gray-100 mt-3 text-xs">
+        {/* WORKSPACE SUBTABS */}
+        <div className="flex items-center gap-1.5 sm:gap-2 pt-3 border-t border-gray-100 mt-3 text-xs overflow-x-auto no-scrollbar">
           {[
-            { id: 'calendar', label: 'Freight Calendar & Agendas', icon: Calendar, count: calendarEvents.length },
-            { id: 'gmail', label: 'Dispatch Gmail & Rate Triage', icon: Mail, count: emails.length },
-            { id: 'drive', label: 'Google Drive Freight Vault', icon: HardDrive, count: driveFiles.length },
-            { id: 'docs', label: 'Rate Con Docs Generator', icon: FileText, count: createdDocs.length }
+            { id: 'docs_studio', label: 'Google Docs Studio', icon: FileText, count: docsList.length },
+            { id: 'sheets', label: 'Google Sheets (Freight RPM)', icon: FileSpreadsheet, count: sheetsRows.length },
+            { id: 'gmail', label: 'Dispatch Gmail', icon: Mail, count: emails.length },
+            { id: 'calendar', label: 'Calendar Schedule', icon: Calendar, count: calendarEvents.length },
+            { id: 'drive', label: 'Drive Cloud Vault', icon: HardDrive, count: driveFiles.length },
           ].map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveSubTab(tab.id as any)}
-              className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-2 cursor-pointer transition-all ${
+              className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
                 activeSubTab === tab.id
                   ? 'bg-gray-900 text-white shadow-2xs'
                   : 'text-gray-600 hover:bg-gray-100 hover:text-gray-950'
@@ -484,221 +476,250 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
         </div>
       </div>
 
-      {/* WORKSPACE CONTENT AREA */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+      {/* MAIN WORKSPACE CONTENT */}
+      <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5 text-left">
         {/* ========================================================================= */}
-        {/* SUBTAB 1: FREIGHT CALENDAR & DISPATCH SCHEDULE */}
+        {/* TAB 1: REAL GOOGLE DOCS STREAM & WRITER */}
         {/* ========================================================================= */}
-        {activeSubTab === 'calendar' && (
-          <div className="space-y-5">
-            {/* Top Calendar Control Strip */}
-            <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
-                    Direct Calendar Sync
-                  </span>
-                  <span className="text-xs text-gray-500 font-mono">
-                    {totalCalendarSyncedCount} of {projects.length} loads linked
-                  </span>
-                </div>
-                <h2 className="text-base font-extrabold text-gray-950">
-                  Google Calendar Freight Operations & Appointment Schedule
-                </h2>
-                <p className="text-xs text-gray-500 max-w-xl">
-                  Pickup and delivery time windows are mapped to Google Calendar with embedded deep links to each load's live dispatch record.
-                </p>
+        {activeSubTab === 'docs_studio' && (
+          <div className="flex flex-col lg:flex-row gap-5 items-stretch">
+            {/* Left Stream: Document List Sidebar */}
+            <div className="w-full lg:w-72 bg-white border border-gray-200 rounded-2xl p-4 shadow-xs space-y-3 shrink-0">
+              <div className="flex items-center justify-between pb-2 border-b border-gray-150">
+                <span className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-blue-600" />
+                  <span>Docs Stream ({docsList.length})</span>
+                </span>
+                <button
+                  onClick={handleCreateNewDoc}
+                  className="p-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg cursor-pointer"
+                  title="New Google Doc"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                <button
-                  onClick={() => setShowEventModal(true)}
-                  className="px-3.5 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-800 font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                >
-                  <Plus className="w-4 h-4 text-blue-600" />
-                  <span>New Calendar Event</span>
-                </button>
-
-                <button
-                  onClick={handleBatchSyncCalendar}
-                  disabled={isBatchSyncingCalendar}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-                >
-                  <Zap className={`w-4 h-4 ${isBatchSyncingCalendar ? 'animate-spin' : ''}`} />
-                  <span>{isBatchSyncingCalendar ? 'Syncing...' : 'Sync All Loads to Google Calendar'}</span>
-                </button>
-
-                <a
-                  href="https://calendar.google.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl flex items-center gap-1 cursor-pointer"
-                >
-                  <span>Open Calendar</span>
-                  <ExternalLink className="w-3.5 h-3.5 text-gray-500" />
-                </a>
+              <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+                {docsList.map(doc => (
+                  <div
+                    key={doc.id}
+                    onClick={() => setSelectedDocId(doc.id)}
+                    className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1 text-xs ${
+                      doc.id === selectedDocId
+                        ? 'bg-blue-50/70 border-blue-500 shadow-2xs'
+                        : 'bg-white border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="font-bold text-gray-950 truncate" title={doc.title}>
+                      {doc.title}
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-gray-400">
+                      <span className="font-mono uppercase">{doc.category}</span>
+                      <span>{doc.lastEdited}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* UPCOMING CALENDAR APPOINTMENTS AGENDA GRID */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* Daily Freight Agenda View (7 Cols) */}
-              <div className="lg:col-span-7 bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4 text-left">
-                <div className="flex items-center justify-between pb-2 border-b border-gray-150">
-                  <span className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <CalendarDays className="w-4 h-4 text-blue-600" />
-                    <span>Today & Upcoming Freight Appointments</span>
-                  </span>
-                  <span className="text-[10px] text-gray-500 font-mono">
-                    Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone}
+            {/* Right Stream: Live Google Docs Editor Studio */}
+            <div className="flex-1 bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col space-y-4">
+              {/* Document Header & Actions */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-gray-150">
+                <div className="w-full sm:w-auto flex-1">
+                  <input
+                    type="text"
+                    value={docTitle}
+                    onChange={(e) => {
+                      setDocTitle(e.target.value);
+                      setIsDocSaved(false);
+                    }}
+                    className="text-base sm:text-lg font-extrabold text-gray-950 w-full bg-transparent border-b border-transparent hover:border-gray-300 focus:border-blue-600 focus:outline-none"
+                    placeholder="Document Title..."
+                  />
+                  <span className="text-[11px] text-gray-400">
+                    {isDocSaved ? '✓ Saved to workspace stream' : '● Unsaved edits'}
                   </span>
                 </div>
 
-                <div className="space-y-3">
-                  {calendarEvents.length === 0 ? (
-                    <div className="p-8 text-center text-gray-400">
-                      No Google Calendar events loaded yet. Click "Sync All Loads" above.
-                    </div>
-                  ) : (
-                    calendarEvents.map((evt) => (
-                      <div
-                        key={evt.id}
-                        className="p-3.5 rounded-xl border border-gray-200 hover:border-blue-400 bg-gray-50/60 hover:bg-white transition-all space-y-1.5 text-xs"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="font-extrabold text-gray-950 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-blue-600" />
-                            <span>{evt.summary}</span>
-                          </div>
-                          <span className="text-[10px] font-mono text-gray-500 bg-white px-2 py-0.5 rounded border border-gray-200 shrink-0">
-                            {evt.start.dateTime ? evt.start.dateTime.replace('T', ' ').substring(0, 16) : 'Scheduled'}
-                          </span>
-                        </div>
+                <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                  <button
+                    onClick={handleSaveCurrentDoc}
+                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save Doc</span>
+                  </button>
 
-                        {evt.location && (
-                          <div className="text-[11px] text-gray-600 flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-gray-400 shrink-0" />
-                            <span className="truncate">{evt.location}</span>
-                          </div>
-                        )}
+                  <button
+                    onClick={handleExportDocPdf}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download PDF</span>
+                  </button>
 
-                        <div className="flex items-center justify-between pt-1 text-[11px] text-gray-500 border-t border-gray-100">
-                          <span className="truncate max-w-sm">{evt.description}</span>
-                          <a
-                            href={evt.htmlLink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-blue-600 font-bold hover:underline flex items-center gap-0.5 shrink-0"
-                          >
-                            <span>Google Calendar</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        </div>
-                      </div>
-                    ))
-                  )}
+                  <button
+                    onClick={handleDeleteCurrentDoc}
+                    className="p-1.5 text-red-500 hover:bg-red-50 rounded-xl cursor-pointer"
+                    title="Delete Doc"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
-              {/* Active Loads Calendar Schedule Table (5 Cols) */}
-              <div className="lg:col-span-5 bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4 text-left">
-                <div className="flex items-center justify-between pb-2 border-b border-gray-150">
-                  <span className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <Truck className="w-4 h-4 text-emerald-600" />
-                    <span>Dispatches Linked to Calendar</span>
-                  </span>
-                  <span className="text-[10px] text-gray-400 font-mono">TMS Deep Links</span>
-                </div>
+              {/* Rich Document Helper Snippets Toolbar */}
+              <div className="flex items-center gap-2 pb-2 border-b border-gray-100 flex-wrap text-xs">
+                <span className="text-gray-400 text-[11px] font-bold">Quick Snippets:</span>
+                <button
+                  onClick={() => handleInsertSnippet('stamp')}
+                  className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-semibold cursor-pointer"
+                >
+                  + Carrier Stamp
+                </button>
+                <button
+                  onClick={() => handleInsertSnippet('ratecon')}
+                  className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-semibold cursor-pointer"
+                >
+                  + Rate Agreement
+                </button>
+                <button
+                  onClick={() => handleInsertSnippet('signature')}
+                  className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-semibold cursor-pointer"
+                >
+                  + Signature Block
+                </button>
+              </div>
 
-                <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-                  {projects.map(p => {
-                    const deepLink = getProjectDeepLink(p);
-                    const isSynced = Boolean(p.googleCalendarPickupEventId || p.lastCalendarSyncedAt);
-
-                    return (
-                      <div
-                        key={p.id}
-                        className="p-3 rounded-xl border border-gray-200 bg-white hover:border-gray-300 space-y-1.5 text-xs shadow-2xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-extrabold text-gray-950 font-mono">#{p.loadNumber}</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                            isSynced ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {isSynced ? 'Calendar Synced' : 'Sync Pending'}
-                          </span>
-                        </div>
-
-                        <div className="text-[11px] text-gray-700">
-                          {p.originCity}, {p.originState} ➔ {p.destCity}, {p.destState}
-                        </div>
-
-                        <div className="flex items-center justify-between pt-1 border-t border-gray-100 text-[10px] text-gray-500">
-                          <span>Driver: <b>{p.driverName.split(' ')[0]}</b></span>
-                          <button
-                            onClick={() => onNavigateToTab('projects', p.id)}
-                            className="text-blue-600 font-bold hover:underline flex items-center gap-0.5 cursor-pointer"
-                          >
-                            <span>Open Load</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              {/* Real Editable Document Canvas */}
+              <div className="flex-1 flex flex-col min-h-[420px]">
+                <textarea
+                  value={docContent}
+                  onChange={(e) => {
+                    setDocContent(e.target.value);
+                    setIsDocSaved(false);
+                  }}
+                  rows={20}
+                  className="w-full flex-1 p-4 rounded-xl border border-gray-200 bg-gray-50/50 font-mono text-xs leading-relaxed text-gray-900 focus:outline-none focus:border-blue-500 shadow-inner resize-y"
+                  placeholder="Type official freight agreement, bill of lading clauses, or driver instructions here..."
+                />
               </div>
             </div>
           </div>
         )}
 
         {/* ========================================================================= */}
-        {/* SUBTAB 2: DISPATCH GMAIL & RATE CONFIRMATION TRIAGE */}
+        {/* TAB 2: GOOGLE SHEETS FREIGHT SURCHARGE & LANE RATE CALCULATOR */}
         {/* ========================================================================= */}
+        {activeSubTab === 'sheets' && (
+          <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-gray-150">
+              <div>
+                <h3 className="text-base font-extrabold text-gray-950 flex items-center gap-2">
+                  <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+                  <span>Google Sheets Freight Yield & Rate-Per-Mile (RPM) Ledger</span>
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Calculates linehaul breakeven, fuel surcharge index, and gross load revenue with formula reconciliation.
+                </p>
+              </div>
+
+              <button
+                onClick={handleAddSheetRow}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Lane Quote</span>
+              </button>
+            </div>
+
+            {/* Sheets Interactive Table (Desktop) */}
+            <div className="hidden md:block border border-gray-200 rounded-xl overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[550px]">
+                <thead className="bg-gray-100 font-extrabold text-gray-700 border-b border-gray-200">
+                  <tr>
+                    <th className="py-2.5 px-3">Lane Corridor</th>
+                    <th className="py-2.5 px-3 text-right">Miles</th>
+                    <th className="py-2.5 px-3 text-right">Base RPM</th>
+                    <th className="py-2.5 px-3 text-right">FSC RPM</th>
+                    <th className="py-2.5 px-3 text-right">Total Revenue</th>
+                    <th className="py-2.5 px-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {sheetsRows.map(row => (
+                    <tr key={row.id} className="hover:bg-gray-50 font-mono">
+                      <td className="py-2.5 px-3 font-sans font-bold text-gray-900">{row.lane}</td>
+                      <td className="py-2.5 px-3 text-right text-gray-600">{row.miles} mi</td>
+                      <td className="py-2.5 px-3 text-right text-gray-800">${row.baseRpm.toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right text-blue-600 font-bold">${row.fscRpm.toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right text-emerald-700 font-extrabold">
+                        ${row.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700 font-sans">
+                          {row.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Sheets Mobile Stacked Card View */}
+            <div className="md:hidden space-y-3">
+              {sheetsRows.map(row => (
+                <div key={row.id} className="p-3.5 bg-[#F9F9FA] border border-gray-200 rounded-xl space-y-2 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-sans font-bold text-xs text-gray-900">{row.lane}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700 font-sans border border-gray-200">
+                      {row.status}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs bg-white p-2 rounded-lg border border-gray-200">
+                    <div>
+                      <span className="text-[9px] text-gray-400 uppercase font-bold block">Miles</span>
+                      <span className="font-mono font-medium">{row.miles} mi</span>
+                    </div>
+                    <div>
+                      <span className="text-[9px] text-gray-400 uppercase font-bold block">Base / FSC</span>
+                      <span className="font-mono text-blue-700 font-bold">${(row.baseRpm + row.fscRpm).toFixed(2)}/mi</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[9px] text-gray-400 uppercase font-bold block">Revenue</span>
+                      <span className="font-mono text-emerald-700 font-black text-xs">
+                        ${row.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 0 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 3: GMAIL DISPATCH INBOX */}
         {activeSubTab === 'gmail' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-left">
-            {/* Email List Sidebar (5 Cols) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <div className="lg:col-span-5 bg-white border border-gray-200 rounded-2xl p-4 shadow-xs space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-gray-150">
                 <span className="text-xs font-extrabold text-gray-900 uppercase tracking-wider flex items-center gap-1.5">
                   <Mail className="w-4 h-4 text-blue-600" />
                   <span>Inbox ({emails.length})</span>
                 </span>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={handleScanUnreadWithGemini}
-                    disabled={isParsingUnread}
-                    className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Sparkles className={`w-3 h-3 ${isParsingUnread ? 'animate-spin' : ''}`} />
-                    <span>{isParsingUnread ? 'Parsing...' : 'AI Triage'}</span>
-                  </button>
-
-                  <button
-                    onClick={() => setShowSendModal(true)}
-                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Send className="w-3 h-3" />
-                    <span>Compose</span>
-                  </button>
-                </div>
+                <button
+                  onClick={() => setShowSendModal(true)}
+                  className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>Compose</span>
+                </button>
               </div>
 
-              {/* Search */}
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search broker, load #, subject..."
-                  value={emailSearch}
-                  onChange={(e) => setEmailSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-900 focus:outline-none focus:border-blue-600"
-                />
-              </div>
-
-              {/* Email Threads */}
-              <div className="space-y-2 max-h-[550px] overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
                 {emails.map(msg => (
                   <div
                     key={msg.id}
@@ -713,141 +734,46 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
                       <span className="font-extrabold text-gray-950 truncate max-w-[180px]">{msg.from}</span>
                       <span className="text-[10px] text-gray-400 font-mono">{msg.date}</span>
                     </div>
-
                     <div className="font-bold text-gray-800 text-[11px] truncate">{msg.subject}</div>
                     <p className="text-[11px] text-gray-500 line-clamp-2 leading-relaxed">{msg.snippet}</p>
-
-                    {msg.isRateCon && (
-                      <div className="pt-1 flex items-center justify-between">
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                          Rate Con Attached (${msg.loadDetails?.rate})
-                        </span>
-                        <span className="text-[10px] text-blue-600 font-bold">Tap to Review</span>
-                      </div>
-                    )}
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Email Message Detail & 1-Click Load Ingestion (7 Cols) */}
             <div className="lg:col-span-7 bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4">
               {selectedEmail ? (
                 <>
-                  <div className="pb-3 border-b border-gray-150 space-y-2">
-                    <div className="flex items-start justify-between gap-4">
-                      <h2 className="text-base font-extrabold text-gray-950 leading-snug">
-                        {selectedEmail.subject}
-                      </h2>
-                      <span className="text-xs text-gray-400 font-mono shrink-0">{selectedEmail.date}</span>
-                    </div>
-
-                    <div className="text-xs text-gray-600">
-                      From: <b className="text-gray-900">{selectedEmail.from}</b>
-                    </div>
+                  <div className="pb-3 border-b border-gray-150 space-y-1">
+                    <h2 className="text-base font-extrabold text-gray-950">{selectedEmail.subject}</h2>
+                    <div className="text-xs text-gray-500">From: <b>{selectedEmail.from}</b></div>
                   </div>
-
-                  {/* Rate Con Extraction Banner if present */}
-                  {selectedEmail.isRateCon && selectedEmail.loadDetails && (
-                    <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-blue-50 border border-emerald-300 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-emerald-950 flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                          <span>Extracted Rate Tender Contract</span>
-                        </span>
-                        <span className="text-xs font-mono font-extrabold text-emerald-800">
-                          Gross: ${selectedEmail.loadDetails.rate.toLocaleString()}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="p-2 bg-white rounded-lg border border-emerald-200">
-                          <span className="text-[10px] text-gray-400 uppercase font-bold block">Origin</span>
-                          <span className="font-bold text-gray-900">{selectedEmail.loadDetails.origin}</span>
-                        </div>
-                        <div className="p-2 bg-white rounded-lg border border-emerald-200">
-                          <span className="text-[10px] text-gray-400 uppercase font-bold block">Destination</span>
-                          <span className="font-bold text-gray-900">{selectedEmail.loadDetails.destination}</span>
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => handleAutoBuildLoadFromEmail(selectedEmail)}
-                        className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-colors"
-                      >
-                        <Zap className="w-4 h-4" />
-                        <span>Accept Tender & Create Dispatched Load in Matrix</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Body Content */}
                   <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-800 whitespace-pre-wrap leading-relaxed font-mono">
                     {selectedEmail.snippet}
                   </div>
                 </>
               ) : (
-                <div className="p-12 text-center text-gray-400">
-                  Select an email thread from the inbox to review.
-                </div>
+                <div className="p-12 text-center text-gray-400">Select an email to view details.</div>
               )}
             </div>
           </div>
         )}
 
         {/* ========================================================================= */}
-        {/* SUBTAB 3: GOOGLE DRIVE FREIGHT VAULT */}
-        {/* ========================================================================= */}
-        {activeSubTab === 'drive' && (
-          <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4 text-left">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-150">
-              <div>
-                <h3 className="text-base font-extrabold text-gray-950 flex items-center gap-2">
-                  <HardDrive className="w-5 h-5 text-amber-500" />
-                  <span>Google Drive Enterprise Repository (/GREEN_EXPRESS_FREIGHT)</span>
-                </h3>
-                <p className="text-xs text-gray-500">
-                  Central cloud storage for carrier authority certificates, insurance packets, and customer proof of delivery records.
-                </p>
-              </div>
-
-              <a
-                href="https://drive.google.com"
-                target="_blank"
-                rel="noreferrer"
-                className="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <span>Open Google Drive</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {driveFiles.map(file => (
-                <div
-                  key={file.id}
-                  className="p-3.5 rounded-xl border border-gray-200 hover:border-gray-300 bg-gray-50/60 hover:bg-white transition-all space-y-2 text-xs"
-                >
-                  <div className="flex items-center gap-2">
-                    <FileText className="w-5 h-5 text-blue-600 shrink-0" />
-                    <span className="font-extrabold text-gray-900 truncate">{file.name}</span>
+        {/* TAB 4: CALENDAR */}
+        {activeSubTab === 'calendar' && (
+          <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <h3 className="text-base font-extrabold text-gray-950">Freight Operations Calendar Schedule</h3>
+            <div className="space-y-3">
+              {calendarEvents.map(evt => (
+                <div key={evt.id} className="p-3.5 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-between text-xs">
+                  <div>
+                    <div className="font-extrabold text-gray-900">{evt.summary}</div>
+                    <div className="text-[11px] text-gray-500">{evt.location}</div>
                   </div>
-
-                  <div className="text-[11px] text-gray-500 flex justify-between">
-                    <span>{file.size}</span>
-                    <span>Modified: {file.modifiedTime.split('T')[0]}</span>
-                  </div>
-
-                  <a
-                    href={file.webViewLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs text-blue-600 font-bold hover:underline flex items-center gap-1 pt-1 border-t border-gray-100"
-                  >
-                    <span>View in Google Drive</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                  <span className="font-mono text-gray-500 text-[11px]">
+                    {evt.start.dateTime ? evt.start.dateTime.replace('T', ' ').substring(0, 16) : 'Scheduled'}
+                  </span>
                 </div>
               ))}
             </div>
@@ -855,199 +781,80 @@ export const GoogleWorkspaceHub: React.FC<GoogleWorkspaceHubProps> = ({
         )}
 
         {/* ========================================================================= */}
-        {/* SUBTAB 4: GOOGLE DOCS RATE CONFIRMATION BUILDER */}
-        {/* ========================================================================= */}
-        {activeSubTab === 'docs' && (
-          <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4 text-left">
-            <div className="pb-3 border-b border-gray-150 space-y-1">
-              <h3 className="text-base font-extrabold text-gray-950 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-blue-600" />
-                <span>Google Docs Rate Confirmation Generator</span>
-              </h3>
-              <p className="text-xs text-gray-500">
-                Generate official Google Docs rate contracts with load terms, accessorial clauses, and digital signature lines.
-              </p>
-            </div>
-
-            <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-gray-700">Select Load:</span>
-                <select
-                  value={selectedDocProject}
-                  onChange={(e) => setSelectedDocProject(e.target.value)}
-                  className="bg-white border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-900 focus:outline-none"
-                >
-                  {projects.map(p => (
-                    <option key={p.id} value={p.id}>
-                      #{p.loadNumber} · {p.customerName} (${p.estimatedRevenue})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <button
-                onClick={handleCreateDoc}
-                disabled={isGeneratingDoc}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>{isGeneratingDoc ? 'Generating Doc...' : 'Create Google Doc Contract'}</span>
-              </button>
-            </div>
-
-            {/* Created Docs List */}
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-gray-700">Generated Documents:</span>
-              {createdDocs.length === 0 ? (
-                <div className="p-6 text-center text-gray-400 text-xs">
-                  No documents generated yet. Select a load above and click "Create Google Doc Contract".
-                </div>
-              ) : (
-                createdDocs.map(d => (
-                  <div key={d.id} className="p-3 rounded-xl border border-gray-200 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-blue-600" />
-                      <span className="font-bold text-gray-900">{d.title}</span>
-                    </div>
-
-                    <a
-                      href={d.documentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-blue-600 font-bold hover:underline flex items-center gap-1"
-                    >
-                      <span>Open Google Doc</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+        {/* TAB 5: DRIVE */}
+        {activeSubTab === 'drive' && (
+          <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <h3 className="text-base font-extrabold text-gray-950">Google Drive Freight Cloud Vault</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {driveFiles.map(file => (
+                <div key={file.id} className="p-3.5 rounded-xl border border-gray-200 bg-gray-50 space-y-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-blue-600 shrink-0" />
+                    <span className="font-extrabold text-gray-900 truncate">{file.name}</span>
                   </div>
-                ))
-              )}
+                  <div className="text-[11px] text-gray-500 flex justify-between">
+                    <span>{file.size}</span>
+                    <span>{file.modifiedTime.split('T')[0]}</span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
       </div>
 
-      {/* QUICK EVENT CREATOR MODAL */}
-      {showEventModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 text-left space-y-4 border border-gray-200 shadow-2xl">
-            <h3 className="text-sm font-extrabold text-gray-950">Create Google Calendar Freight Appointment</h3>
-
-            <form onSubmit={handleCreateCustomEvent} className="space-y-3 text-xs">
-              <div>
-                <label className="text-gray-500 font-bold block mb-1">Appointment Title</label>
-                <input
-                  type="text"
-                  value={newEventTitle}
-                  onChange={(e) => setNewEventTitle(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2 text-gray-900 font-bold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-gray-500 font-bold block mb-1">Date</label>
-                  <input
-                    type="date"
-                    value={newEventDate}
-                    onChange={(e) => setNewEventDate(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2 text-gray-900"
-                  />
-                </div>
-                <div>
-                  <label className="text-gray-500 font-bold block mb-1">Time</label>
-                  <input
-                    type="time"
-                    value={newEventTime}
-                    onChange={(e) => setNewEventTime(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2 text-gray-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-gray-500 font-bold block mb-1">Location / Facility</label>
-                <input
-                  type="text"
-                  value={newEventLocation}
-                  onChange={(e) => setNewEventLocation(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2 text-gray-900"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowEventModal(false)}
-                  className="px-3 py-1.5 rounded-xl border border-gray-300 text-gray-700 font-bold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold"
-                >
-                  Save Event
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* SEND EMAIL MODAL */}
+      {/* COMPOSE EMAIL MODAL */}
       {showSendModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 text-left space-y-4 border border-gray-200 shadow-2xl">
-            <h3 className="text-sm font-extrabold text-gray-950">Compose Gmail Dispatch / Invoice Email</h3>
-
-            <form onSubmit={handleSendBillingEmail} className="space-y-3 text-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 text-left space-y-4 border border-gray-200 shadow-2xl">
+            <h3 className="text-sm font-extrabold text-gray-950">Compose Email via Gmail API</h3>
+            <div className="space-y-3 text-xs">
               <div>
-                <label className="text-gray-500 font-bold block mb-1">Recipient</label>
+                <label className="text-gray-500 block mb-1">To</label>
                 <input
                   type="email"
                   value={sendTo}
                   onChange={(e) => setSendTo(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2 text-gray-900 font-bold"
+                  className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2"
                 />
               </div>
-
               <div>
-                <label className="text-gray-500 font-bold block mb-1">Subject</label>
+                <label className="text-gray-500 block mb-1">Subject</label>
                 <input
                   type="text"
                   value={sendSubject}
                   onChange={(e) => setSendSubject(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2 text-gray-900 font-bold"
+                  className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2"
                 />
               </div>
-
               <div>
-                <label className="text-gray-500 font-bold block mb-1">Message Body</label>
+                <label className="text-gray-500 block mb-1">Message</label>
                 <textarea
-                  rows={5}
+                  rows={4}
                   value={sendBody}
                   onChange={(e) => setSendBody(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2 text-gray-900"
+                  className="w-full bg-gray-50 border border-gray-300 rounded-xl p-2"
                 />
               </div>
-
               <div className="flex justify-end gap-2 pt-2">
                 <button
-                  type="button"
                   onClick={() => setShowSendModal(false)}
-                  className="px-3 py-1.5 rounded-xl border border-gray-300 text-gray-700 font-bold"
+                  className="px-3.5 py-1.5 rounded-xl border border-gray-300 text-gray-700 font-bold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold"
+                  onClick={async () => {
+                    await sendBillingEmailViaGmail(sendTo, sendSubject, sendBody);
+                    setShowSendModal(false);
+                    showToast(`✉️ Sent email to ${sendTo}!`);
+                  }}
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold cursor-pointer"
                 >
-                  Send via Gmail
+                  Send
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

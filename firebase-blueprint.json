@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "FreightEstimate": {
+      "title": "FreightEstimate",
+      "description": "Freight lane quote and rate estimate record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quoteNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "originCity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "originState": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "destCity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "destState": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "equipmentType": {
+          "type": "string",
+          "enum": ["53ft Dry Van", "53ft Reefer", "Flatbed", "Stepdeck", "Power Only"]
+        },
+        "loadedMiles": { "type": "number" },
+        "deadheadMiles": { "type": "number" },
+        "ratePerMile": { "type": "number" },
+        "linehaulTotal": { "type": "number" },
+        "fuelSurchargePerMile": { "type": "number" },
+        "fuelSurchargeTotal": { "type": "number" },
+        "totalQuoteAmount": { "type": "number" },
+        "targetMarginPct": { "type": "number" },
+        "estimatedDriverPay": { "type": "number" },
+        "estimatedNetProfit": { "type": "number" },
+        "pickupDate": { "type": "string", "maxLength": 32 },
+        "deliveryDate": { "type": "string", "maxLength": 32 },
+        "commodity": { "type": "string", "maxLength": 160 },
+        "weightLbs": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "sent_to_customer", "accepted", "declined", "converted_to_load"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "quoteNumber", "customerName", "totalQuoteAmount", "status", "createdAt", "updatedAt"]
+    },
+    "ProposedInvoice": {
+      "title": "ProposedInvoice",
+      "description": "Carrier freight billing invoice and factoring settlement record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "loadNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "billingAddress": { "type": "string", "maxLength": 240 },
+        "paymentTerms": { "type": "string", "maxLength": 64 },
+        "issueDate": { "type": "string", "maxLength": 32 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "subtotal": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "needs_review", "pre_approval", "final_approval", "ready_to_send", "sent", "partially_paid", "paid", "reconciled", "void", "invoiced", "approved"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "invoiceNumber", "projectId", "loadNumber", "customerName", "totalAmount", "status", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Active freight dispatch load and trip execution record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "loadNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerCode": { "type": "string", "maxLength": 32 },
+        "originCity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "originState": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "destCity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "destState": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "status": {
+          "type": "string",
+          "enum": ["booked", "in_transit", "delivered", "paperwork_scanned", "invoiced", "paid"]
+        },
+        "driverName": { "type": "string", "maxLength": 120 },
+        "driverPhone": { "type": "string", "maxLength": 40 },
+        "truckId": { "type": "string", "maxLength": 40 },
+        "trailerId": { "type": "string", "maxLength": 40 },
+        "pickupDate": { "type": "string", "maxLength": 32 },
+        "deliveryDate": { "type": "string", "maxLength": 32 },
+        "estimatedRevenue": { "type": "number" },
+        "linehaulPay": { "type": "number" },
+        "fuelSurcharge": { "type": "number" },
+        "equipmentType": {
+          "type": "string",
+          "enum": ["53ft Dry Van", "53ft Reefer", "Flatbed", "Stepdeck"]
+        },
+        "commodities": { "type": "string", "maxLength": 200 },
+        "weightLbs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "code", "loadNumber", "customerName", "status", "estimatedRevenue", "createdAt", "updatedAt"]
+    },
+    "FleetDriver": {
+      "title": "FleetDriver",
+      "description": "CDL fleet driver profile and assignment record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "cdlNumber": { "type": "string", "maxLength": 64 },
+        "cdlState": { "type": "string", "maxLength": 16 },
+        "truckNumber": { "type": "string", "maxLength": 40 },
+        "trailerNumber": { "type": "string", "maxLength": 40 },
+        "equipmentType": {
+          "type": "string",
+          "enum": ["53ft Reefer", "53ft Dry Van", "Flatbed", "Stepdeck"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "dispatched", "driving", "on_break", "off_duty"]
+        },
+        "currentLocation": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "status", "createdAt", "updatedAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Carrier authority profile and active claimed user singleton settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "dotNumber": { "type": "string", "maxLength": 32 },
+        "mcNumber": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/alvys_estimates/{estimateId}": {
+      "schema": { "$ref": "#/entities/FreightEstimate" },
+      "description": "Freight estimates and lane quotes owned by the carrier account"
+    },
+    "/alvys_invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/ProposedInvoice" },
+      "description": "Carrier invoices and billing records owned by the carrier account"
+    },
+    "/alvys_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Active freight dispatch projects and loads owned by the carrier account"
+    },
+    "/alvys_drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/FleetDriver" },
+      "description": "Fleet driver roster records owned by the carrier account"
+    },
+    "/system_configs/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Carrier authority profile and claimed driver configuration singletons"
+    }
+  }
+}

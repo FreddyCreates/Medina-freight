@@ -384,51 +384,69 @@ export const ProjectManagementView: React.FC<ProjectManagementViewProps> = ({
       )}
 
       {/* TOP OPERATIONS HUD BAR (Eye-Ergonomic Contrast) */}
-      <div className="bg-white border-b border-[#E5E5EA] px-6 py-3.5 shrink-0 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+      <div className="bg-white border-b border-[#E5E5EA] px-3.5 sm:px-6 py-3 shrink-0 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+              <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
                 <Truck className="w-4 h-4" />
               </div>
               <div>
-                <h1 className="text-sm font-extrabold text-gray-950 tracking-tight flex items-center gap-2">
-                  <span>Alvys Dispatch Matrix</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
-                    ● Live Operations Active
+                <h1 className="text-xs sm:text-sm font-extrabold text-gray-950 tracking-tight flex items-center gap-2">
+                  <span>Dispatch Matrix</span>
+                  <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+                    ● Live Operations
                   </span>
                 </h1>
-                <p className="text-[11px] text-gray-500">
-                  Fleet operations desk for Medina family drivers (Jesus, Jose, Luis, Alfredo).
+                <p className="text-[10px] text-gray-500 hidden sm:block">
+                  Fleet operations desk for Medina family drivers
                 </p>
               </div>
             </div>
+
+            {/* Mobile New Load Action */}
+            <div className="flex items-center gap-1.5 sm:hidden">
+              <button
+                onClick={() => setShowAiDispatchModal(true)}
+                className="p-1.5 bg-purple-100 text-purple-900 rounded-lg text-xs font-bold"
+                title="AI Dispatcher"
+              >
+                <Bot className="w-4 h-4 text-purple-700" />
+              </button>
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="px-2.5 py-1.5 bg-[#007AFF] text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Load</span>
+              </button>
+            </div>
           </div>
 
-          {/* Quick HUD Metrics */}
-          <div className="flex items-center gap-3 text-xs">
-            <div className="px-3 py-1.5 rounded-xl bg-[#F5F5F7] border border-gray-200/80 flex items-center gap-2">
-              <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Active Loads</span>
-              <span className="font-extrabold text-gray-950 font-mono">{projects.length}</span>
+          {/* Quick HUD Metrics (Single-row scrollable strip) */}
+          <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-0.5">
+            <div className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] border border-gray-200/80 flex items-center gap-1.5 shrink-0">
+              <span className="text-[9px] text-gray-500 font-bold uppercase">Loads</span>
+              <span className="font-extrabold text-gray-950 font-mono text-xs">{projects.length}</span>
             </div>
 
-            <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2">
-              <span className="text-[10px] text-emerald-700 font-bold uppercase tracking-wider">In Transit</span>
-              <span className="font-extrabold text-emerald-800 font-mono">{inTransitCount}</span>
+            <div className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center gap-1.5 shrink-0">
+              <span className="text-[9px] text-emerald-700 font-bold uppercase">Transit</span>
+              <span className="font-extrabold text-emerald-800 font-mono text-xs">{inTransitCount}</span>
             </div>
 
-            <div className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center gap-2">
-              <span className="text-[10px] text-blue-700 font-bold uppercase tracking-wider">Pending POD</span>
-              <span className="font-extrabold text-blue-800 font-mono">{deliveredCount}</span>
+            <div className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 flex items-center gap-1.5 shrink-0">
+              <span className="text-[9px] text-blue-700 font-bold uppercase">POD</span>
+              <span className="font-extrabold text-blue-800 font-mono text-xs">{deliveredCount}</span>
             </div>
 
-            <div className="px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200 flex items-center gap-2">
-              <span className="text-[10px] text-purple-700 font-bold uppercase tracking-wider">Gross Revenue</span>
-              <span className="font-extrabold text-purple-900 font-mono">${totalGross.toLocaleString()}</span>
+            <div className="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 flex items-center gap-1.5 shrink-0">
+              <span className="text-[9px] text-purple-700 font-bold uppercase">Gross</span>
+              <span className="font-extrabold text-purple-900 font-mono text-xs">${totalGross.toLocaleString()}</span>
             </div>
 
-            {/* AI Dispatcher & New Load Actions */}
-            <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
+            {/* Desktop Action Buttons */}
+            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-gray-200 shrink-0">
               <button
                 onClick={() => setShowAiDispatchModal(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer"
@@ -449,10 +467,10 @@ export const ProjectManagementView: React.FC<ProjectManagementViewProps> = ({
         </div>
 
         {/* CONTROLS & FILTER ROW */}
-        <div className="mt-3 pt-3 border-t border-gray-150 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-2.5 pt-2.5 border-t border-gray-150 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           {/* Search & Driver Filter */}
-          <div className="flex items-center gap-2.5 flex-1 min-w-[280px]">
-            <div className="relative flex-1 max-w-xs">
+          <div className="flex items-center gap-2 flex-1">
+            <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
@@ -463,22 +481,22 @@ export const ProjectManagementView: React.FC<ProjectManagementViewProps> = ({
               />
             </div>
 
-            {/* Medina Driver Filter */}
             <select
               value={driverFilter}
               onChange={(e) => setDriverFilter(e.target.value)}
-              className="bg-[#F5F5F7] border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs text-gray-800 font-semibold focus:outline-none focus:border-[#007AFF] cursor-pointer"
+              className="bg-[#F5F5F7] border border-gray-300 rounded-lg px-2 py-1.5 text-xs text-gray-800 font-semibold focus:outline-none focus:border-[#007AFF] cursor-pointer max-w-[140px]"
             >
-              <option value="all">All Medina Drivers</option>
-              <option value="Jesus">Jesus Medina (Unit #106)</option>
-              <option value="Jose">Jose Medina (Unit #101)</option>
-              <option value="Luis">Luis Medina (Unit #102)</option>
-              <option value="Alfredo">Alfredo Medina (Unit #104)</option>
+              <option value="all">All Drivers</option>
+              <option value="Jesus">Jesus Medina (#106)</option>
+              <option value="Roberto">Roberto Medina (#105)</option>
+              <option value="Mario">Mario Medina (#104)</option>
+              <option value="Carlos">Carlos Medina (#103)</option>
+              <option value="Sofia">Sofia Medina (#102)</option>
             </select>
           </div>
 
           {/* Status Quick Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {[
               { id: 'all', label: 'All Loads', count: projects.length },
               { id: 'in_transit', label: 'In Transit', count: inTransitCount },
@@ -489,7 +507,7 @@ export const ProjectManagementView: React.FC<ProjectManagementViewProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   statusFilter === tab.id
                     ? 'bg-gray-900 text-white shadow-2xs'
                     : 'bg-[#F5F5F7] text-gray-600 hover:text-gray-950 border border-gray-200'
@@ -503,8 +521,8 @@ export const ProjectManagementView: React.FC<ProjectManagementViewProps> = ({
             ))}
           </div>
 
-          {/* View Mode Toggle */}
-          <div className="flex items-center bg-[#F5F5F7] border border-gray-300 rounded-lg p-0.5 text-xs">
+          {/* View Mode Toggle (Hidden on small mobile screens to default to Cards) */}
+          <div className="hidden sm:flex items-center bg-[#F5F5F7] border border-gray-300 rounded-lg p-0.5 text-xs shrink-0">
             <button
               onClick={() => setViewMode('matrix')}
               className={`px-2.5 py-1 rounded-md font-bold flex items-center gap-1 cursor-pointer transition-colors ${
@@ -512,7 +530,7 @@ export const ProjectManagementView: React.FC<ProjectManagementViewProps> = ({
               }`}
             >
               <Grid className="w-3 h-3" />
-              <span>Operations Matrix</span>
+              <span>Matrix</span>
             </button>
             <button
               onClick={() => setViewMode('table')}
@@ -521,7 +539,7 @@ export const ProjectManagementView: React.FC<ProjectManagementViewProps> = ({
               }`}
             >
               <ListIcon className="w-3 h-3" />
-              <span>Dispatch Ledger</span>
+              <span>Ledger</span>
             </button>
             <button
               onClick={() => setViewMode('kanban')}

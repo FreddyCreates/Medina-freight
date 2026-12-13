@@ -632,8 +632,8 @@ export const InvoicingHub: React.FC<InvoicingHubProps> = ({
               </span>
             </div>
 
-            {/* Invoices Table */}
-            <div className="border border-[#E5E5EA] rounded-2xl overflow-hidden bg-white shadow-xs">
+            {/* Invoices Table (Desktop) */}
+            <div className="hidden md:block border border-[#E5E5EA] rounded-2xl overflow-hidden bg-white shadow-xs">
               <table className="w-full text-left text-xs text-gray-800">
                 <thead className="bg-[#F5F5F7] border-b border-gray-200 text-gray-500 font-bold uppercase tracking-wider text-[10px]">
                   <tr>
@@ -729,6 +729,67 @@ export const InvoicingHub: React.FC<InvoicingHubProps> = ({
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Invoices CSS Grid (Mobile) */}
+            <div className="md:hidden grid grid-cols-1 gap-3">
+              {filteredInvoices.map(inv => (
+                <div
+                  key={inv.id}
+                  onClick={() => setSelectedInvoice(inv)}
+                  className="bg-white border border-[#E5E5EA] rounded-xl p-4 shadow-2xs space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-mono text-xs font-bold text-gray-900 bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
+                        #{inv.invoiceNumber}
+                      </span>
+                      <h3 className="font-extrabold text-gray-900 text-sm mt-1.5">{inv.customerName}</h3>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      inv.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {inv.status === 'needs_review' ? 'Needs Review' : inv.status.toUpperCase()}
+                    </span>
+                  </div>
+
+                  <div className="bg-[#F5F5F7] p-2.5 rounded-lg flex items-center justify-between text-xs border border-[#E5E5EA]">
+                    <div>
+                      <span className="text-[9px] text-gray-500 uppercase font-bold block">Total Amount</span>
+                      <span className="font-black text-gray-900 font-mono">${inv.totalAmount.toLocaleString()}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[9px] text-gray-500 uppercase font-bold block">Balance Due</span>
+                      <span className="font-black text-amber-700 font-mono">${inv.balanceDue.toLocaleString()}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
+                    <button
+                      onClick={(e) => handleDownloadInvoicePDF(inv, e)}
+                      className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer"
+                    >
+                      <FileDown className="w-3.5 h-3.5" />
+                      PDF
+                    </button>
+
+                    {inv.status !== 'paid' ? (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateInvoiceStatus(inv.id, 'paid');
+                          showToast(`Marked Invoice #${inv.invoiceNumber} as Paid!`);
+                        }}
+                        className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold cursor-pointer"
+                      >
+                        Mark Paid
+                      </button>
+                    ) : (
+                      <span className="text-xs text-emerald-700 font-bold">Settled</span>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}

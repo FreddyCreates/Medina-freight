@@ -21,10 +21,13 @@ import {
   HardDrive,
   X,
   ChevronLeft,
+  ChevronRight,
   Sparkles,
   BarChart3
 } from 'lucide-react';
-import { CompanyProfile } from '../../types';
+import { CompanyProfile, FleetDriver } from '../../types';
+import { UserCheck, UserPlus } from 'lucide-react';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 
 interface SidebarProps {
   currentTab: string;
@@ -37,6 +40,8 @@ interface SidebarProps {
   activeAgentsCount: number;
   complianceAlertsCount: number;
   companyProfile?: CompanyProfile;
+  claimedDriver?: FleetDriver | null;
+  onOpenClaimModal?: () => void;
   autoPilotActive?: boolean;
   onOpenWindowsModal: () => void;
   onOpenCompanyModal?: () => void;
@@ -57,6 +62,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeAgentsCount,
   complianceAlertsCount,
   companyProfile,
+  claimedDriver,
+  onOpenClaimModal,
   autoPilotActive = true,
   onOpenWindowsModal,
   onOpenCompanyModal,
@@ -115,13 +122,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Camera,
     },
     {
-      id: 'workspace',
-      title: 'Google Workspace',
-      subtitle: 'Gmail, Cal, Docs & Drive',
-      icon: Globe,
-      badge: 'Live',
-    },
-    {
       id: 'compliance',
       title: 'Carrier Compliance',
       subtitle: 'FMCSA, COI & Insurance',
@@ -133,12 +133,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       title: 'Foundry AI Studio',
       subtitle: 'Auto-Pilot & Agents',
       icon: Cpu,
-    },
-    {
-      id: 'map',
-      title: 'Live Telematics',
-      subtitle: 'Samsara/Motive Telemetry',
-      icon: Radio,
     },
     {
       id: 'api-mcp',
@@ -217,15 +211,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-emerald-500 text-gray-950 font-black text-xs flex items-center justify-center shadow-md shrink-0">
-              FS
+              GE
             </div>
             {!isCollapsed && (
               <div className="text-left min-w-0">
                 <div className="text-xs font-bold text-white leading-tight truncate max-w-[130px]">
-                  {companyProfile?.companyName || 'GREEN EXPRESS LLC'}
+                  {companyProfile?.companyName?.replace('Medina Freight Operations', 'Green Express LLC') || 'Green Express LLC'}
                 </div>
                 <div className="text-[10px] text-emerald-400 font-mono">
-                  USDOT #{companyProfile?.dotNumber || '3892019'}
+                  USDOT #{companyProfile?.dotNumber && companyProfile?.dotNumber !== '3892019' ? companyProfile.dotNumber : '3892104'}
                 </div>
               </div>
             )}
@@ -257,7 +251,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      <div className={`p-3 space-y-5 flex-1 ${isCollapsed ? 'lg:px-2' : ''}`}>
+      <div className={`p-3 space-y-4 flex-1 ${isCollapsed ? 'lg:px-2' : ''}`}>
+        {/* Claim Account Profile Card */}
+        {onOpenClaimModal && (
+          <div className="mb-2">
+            {!isCollapsed ? (
+              <button
+                onClick={onOpenClaimModal}
+                className={`w-full p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+                  claimedDriver
+                    ? 'bg-emerald-50/70 border-emerald-200 hover:border-emerald-300 dark:bg-emerald-950/30 dark:border-emerald-800/80'
+                    : 'bg-amber-50/70 border-amber-200 hover:border-amber-300 dark:bg-amber-950/30 dark:border-amber-800/80 animate-pulse'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-8 h-8 rounded-lg ${claimedDriver?.avatarBg || 'bg-amber-500'} text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs`}>
+                    {claimedDriver ? claimedDriver.name.split(' ').map(n => n[0]).join('') : '?'}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1 truncate">
+                      <span>{claimedDriver ? claimedDriver.name : 'Claim Account'}</span>
+                      {claimedDriver && <UserCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                    </div>
+                    <div className="text-[10px] text-gray-500 font-mono truncate">
+                      {claimedDriver ? `${claimedDriver.role} · Unit #${claimedDriver.assignedTruckNumber}` : 'Click to claim profile'}
+                    </div>
+                  </div>
+                </div>
+
+                <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline shrink-0">
+                  {claimedDriver ? 'Switch' : 'Claim'}
+                </span>
+              </button>
+            ) : (
+              <button
+                onClick={onOpenClaimModal}
+                className="w-full flex justify-center py-2 text-emerald-600 hover:text-emerald-700 cursor-pointer"
+                title={claimedDriver ? `Active: ${claimedDriver.name}` : "Claim Account"}
+              >
+                <UserCheck className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Core Modules */}
         <div>
           {!isCollapsed && (
@@ -298,58 +335,58 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* 5-Step Invoicing & Paperwork Pipeline */}
+        {/* Billing Pipeline (5-in-1 Unified Station) */}
         <div>
           {!isCollapsed && (
             <div className="px-3 mb-2 flex items-center justify-between text-xs text-gray-500 font-semibold uppercase tracking-wider">
               <span>Billing Pipeline</span>
-              <span className="text-[10px] font-mono text-gray-400">5-Step</span>
+              <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">5-in-1 Hub</span>
             </div>
           )}
 
-          <div className="space-y-1">
-            {workflowSteps.map((step) => {
-              const isActive = currentTab === step.id;
-              return (
-                <button
-                  key={step.id}
-                  onClick={() => handleItemClick(step.id)}
-                  title={isCollapsed ? `${step.stepNum}. ${step.title}` : undefined}
-                  className={`w-full flex items-center ${isCollapsed ? 'lg:justify-center lg:px-2' : 'gap-3 px-3'} py-2 rounded-lg text-left transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-gray-100 text-gray-900 font-semibold border border-gray-200'
-                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-mono font-bold shrink-0 ${
-                    isActive ? 'bg-gray-900 text-white' : 'bg-gray-200 text-gray-700'
-                  }`}>
-                    {step.stepNum}
-                  </div>
-
-                  {!isCollapsed && (
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs truncate">{step.title}</div>
-                      <div className="text-[10px] text-gray-500 truncate">{step.subtitle}</div>
-                    </div>
-                  )}
-
-                  {!isCollapsed && step.badge !== undefined && (
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
-                      {step.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <button
+            onClick={() => handleItemClick('billing-pipeline')}
+            title={isCollapsed ? "Billing Pipeline (Intake, Factoring, Remittances)" : undefined}
+            className={`w-full flex items-center ${isCollapsed ? 'lg:justify-center lg:px-2' : 'gap-3 px-3'} py-2.5 rounded-lg text-left transition-all cursor-pointer ${
+              currentTab === 'billing-pipeline' || ['scanner', 'review', 'invoicing', 'email', 'payments'].includes(currentTab)
+                ? 'bg-emerald-600 text-white font-semibold shadow-xs'
+                : 'text-gray-700 hover:text-gray-950 hover:bg-gray-100'
+            }`}
+          >
+            <ReceiptText className={`w-4 h-4 shrink-0 ${
+              currentTab === 'billing-pipeline' || ['scanner', 'review', 'invoicing', 'email', 'payments'].includes(currentTab)
+                ? 'text-white'
+                : 'text-emerald-600'
+            }`} />
+            {!isCollapsed && (
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-semibold truncate">Billing Pipeline</div>
+                <div className={`text-[10px] truncate ${
+                  currentTab === 'billing-pipeline' || ['scanner', 'review', 'invoicing', 'email', 'payments'].includes(currentTab)
+                    ? 'text-emerald-100'
+                    : 'text-gray-500'
+                }`}>
+                  Intake, Factoring & Pay
+                </div>
+              </div>
+            )}
+            {!isCollapsed && (
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                currentTab === 'billing-pipeline' || ['scanner', 'review', 'invoicing', 'email', 'payments'].includes(currentTab)
+                  ? 'bg-white/20 text-white'
+                  : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+              }`}>
+                5 Stages
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Integrations Hub */}
         <div>
           <button
             onClick={() => handleItemClick('integrations')}
-            title={isCollapsed ? "120+ Integrations Hub" : undefined}
+            title={isCollapsed ? "Integrations Hub" : undefined}
             className={`w-full flex items-center ${isCollapsed ? 'lg:justify-center lg:px-2' : 'gap-3 px-3'} py-2 rounded-lg text-left transition-all cursor-pointer ${
               currentTab === 'integrations'
                 ? 'bg-gray-100 text-gray-900 font-semibold border border-gray-200'
@@ -359,8 +396,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Layers className="w-4 h-4 text-gray-500 shrink-0" />
             {!isCollapsed && (
               <div className="flex-1 min-w-0">
-                <div className="text-xs truncate font-medium">120+ Integrations Hub</div>
-                <div className="text-[10px] text-gray-500 truncate">DAT, Motive, TriumphPay</div>
+                <div className="text-xs truncate font-medium">Integrations Hub</div>
+                <div className="text-[10px] text-gray-500 truncate">Texas Leads, DAT, TriumphPay</div>
               </div>
             )}
           </button>
@@ -369,6 +406,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Footer / Company Profile & System Status */}
       <div className={`p-3 border-t border-gray-200 bg-gray-50 space-y-2 ${isCollapsed ? 'lg:px-2' : ''}`}>
+        {!isCollapsed && <PWAInstallButton variant="full" className="w-full justify-center mb-1 text-center" />}
         {onOpenCompanyModal && (
           <button
             onClick={onOpenCompanyModal}

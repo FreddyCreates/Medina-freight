@@ -11,25 +11,93 @@
     letter-spacing: -0.01em;
     background-color: #f5f5f7;
     color: #1d1d1f;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
   }
 
   /* Custom light subtle scrollbars */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
   }
   ::-webkit-scrollbar-track {
-    background: #f5f5f7;
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #d1d1d6;
+    background: #c1c1c6;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #a1a1a6;
+    background: #8e8e93;
   }
 }
 
 .font-mono {
   font-family: var(--font-mono);
+}
+
+/* Keyframe Animations for Mobile & Workspace Upgrade */
+@keyframes mobileAppEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floatBadge {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes pulseBorder {
+  0%, 100% {
+    border-color: rgba(16, 185, 129, 0.4);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.2);
+  }
+  50% {
+    border-color: rgba(16, 185, 129, 0.9);
+    box-shadow: 0 0 8px 2px rgba(16, 185, 129, 0.3);
+  }
+}
+
+@keyframes shimmerEffect {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-mobile-entrance {
+  animation: mobileAppEntrance 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-float-badge {
+  animation: floatBadge 3s ease-in-out infinite;
+}
+
+.animate-pulse-border {
+  animation: pulseBorder 2s ease-in-out infinite;
+}
+
+.shimmer-loading {
+  background: linear-gradient(90deg, #f0f0f3 0%, #e4e4e9 50%, #f0f0f3 100%);
+  background-size: 200% 100%;
+  animation: shimmerEffect 1.8s infinite;
+}
+
+/* Touch friendly minimum tap targets */
+@media (max-width: 768px) {
+  button, a, input, select {
+    min-height: 42px;
+  }
 }

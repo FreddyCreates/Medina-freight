@@ -221,9 +221,10 @@ export interface FreightEstimatesHubProps {
   onAddInvoice?: (inv: ProposedInvoice) => void;
   onUpdateInvoice?: (inv: ProposedInvoice) => void;
   onNavigateToTab?: (tab: string) => void;
+  onOpenPDFSummaryModal?: (project: Project) => void;
 }
 
-type SubTab = 'invoices' | 'estimates' | 'studio' | 'payments' | 'customers' | 'fuel_rules';
+type SubTab = 'invoices' | 'estimates' | 'studio' | 'payments' | 'customers' | 'fuel_rules' | 'live_dispatches';
 
 export interface StudioLineItem {
   id: string;
@@ -278,10 +279,11 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
   onConvertEstimateToLoad,
   onAddInvoice,
   onUpdateInvoice,
-  onNavigateToTab
+  onNavigateToTab,
+  onOpenPDFSummaryModal
 }) => {
   // Navigation & Search State
-  const [activeTab, setActiveTab] = useState<SubTab>('studio');
+  const [activeTab, setActiveTab] = useState<SubTab>('invoices');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
@@ -969,40 +971,38 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
       <div className="w-full space-y-6">
         
         {/* Section Title & Primary Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#E5E5EA]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#E5E5EA]">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 Accounts Receivable & Quoting
               </span>
-              <span className="text-xs text-[#8E8E93]">·</span>
-              <span className="text-xs text-[#8E8E93]">Wave Document Architecture</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#1C1C1E] flex items-center gap-3">
-              <div className="p-2 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-200">
-                <ReceiptText className="w-6 h-6" />
+            <h1 className="text-xl sm:text-3xl font-black tracking-tight text-[#1C1C1E] flex items-center gap-2.5">
+              <div className="p-1.5 sm:p-2 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-200 shrink-0">
+                <ReceiptText className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
-              Invoices, Estimates & Billing Studio
+              Invoices & Rate Studio
             </h1>
-            <p className="text-sm text-[#48484A] mt-1">
+            <p className="text-xs sm:text-sm text-[#48484A] mt-1 hidden sm:block">
               Create and preview live PDF invoices, generate freight rate estimates, track factoring, and record settlements.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-3 sm:flex items-center gap-2 w-full sm:w-auto">
             <button
               onClick={() => handleCreateNewInStudio('estimate')}
-              className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-[#1C1C1E] font-semibold px-4 py-2 rounded-xl border border-[#E5E5EA] shadow-2xs hover:border-[#C7C7CC] transition-all text-xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 text-[#1C1C1E] font-bold px-2.5 sm:px-4 py-2 rounded-xl border border-[#E5E5EA] shadow-2xs hover:border-[#C7C7CC] transition-all text-xs cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-emerald-600" />
-              New Estimate
+              <Plus className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Quote</span>
             </button>
             <button
               onClick={() => handleCreateNewInStudio('invoice')}
-              className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-xl shadow-xs transition-all text-xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 sm:px-4 py-2 rounded-xl shadow-xs transition-all text-xs cursor-pointer"
             >
-              <FileText className="w-4 h-4" />
-              New Invoice
+              <FileText className="w-3.5 h-3.5 shrink-0" />
+              <span>Invoice</span>
             </button>
             <button
               onClick={() => {
@@ -1013,16 +1013,48 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                   showToast('No outstanding invoices found', 'info');
                 }
               }}
-              className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-[#1C1C1E] font-semibold px-4 py-2 rounded-xl border border-[#E5E5EA] shadow-2xs hover:border-[#C7C7CC] transition-all text-xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 text-[#1C1C1E] font-bold px-2.5 sm:px-4 py-2 rounded-xl border border-[#E5E5EA] shadow-2xs hover:border-[#C7C7CC] transition-all text-xs cursor-pointer"
             >
-              <DollarSign className="w-4 h-4 text-emerald-600" />
-              Record Payment
+              <DollarSign className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Record</span>
             </button>
           </div>
         </div>
 
-        {/* Financial KPI Summary Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Mobile Horizontal KPI HUD Bar */}
+        <div className="sm:hidden flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+          <div className="px-3 py-2 bg-white border border-[#E5E5EA] rounded-xl shrink-0 flex items-center gap-2 shadow-2xs">
+            <TrendingUp className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div>
+              <div className="text-[9px] font-bold text-gray-500 uppercase">Invoiced</div>
+              <div className="text-xs font-black text-gray-900">${kpiData.totalInvoiced.toLocaleString()}</div>
+            </div>
+          </div>
+          <div className="px-3 py-2 bg-white border border-[#E5E5EA] rounded-xl shrink-0 flex items-center gap-2 shadow-2xs">
+            <Coins className="w-4 h-4 text-amber-600 shrink-0" />
+            <div>
+              <div className="text-[9px] font-bold text-gray-500 uppercase">Pending A/R</div>
+              <div className="text-xs font-black text-amber-700">${kpiData.totalUnpaidBalance.toLocaleString()}</div>
+            </div>
+          </div>
+          <div className="px-3 py-2 bg-white border border-[#E5E5EA] rounded-xl shrink-0 flex items-center gap-2 shadow-2xs">
+            <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+            <div>
+              <div className="text-[9px] font-bold text-gray-500 uppercase">Quotes</div>
+              <div className="text-xs font-black text-indigo-700">${kpiData.acceptedEstimatesValue.toLocaleString()}</div>
+            </div>
+          </div>
+          <div className="px-3 py-2 bg-white border border-[#E5E5EA] rounded-xl shrink-0 flex items-center gap-2 shadow-2xs">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div>
+              <div className="text-[9px] font-bold text-gray-500 uppercase">Collected</div>
+              <div className="text-xs font-black text-emerald-700">${kpiData.totalPaymentsReceived.toLocaleString()}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop Financial KPI Summary Bar */}
+        <div className="hidden sm:grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-[#E5E5EA] p-4 rounded-xl shadow-2xs flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-[#8E8E93] uppercase tracking-wider">Total Invoiced (YTD)</p>
@@ -1093,75 +1125,87 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
           {/* SubTab Switches */}
           <div className="flex items-center gap-1 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
             <button
-              onClick={() => { setActiveTab('estimates'); setStatusFilter('all'); }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                activeTab === 'estimates' 
-                  ? 'bg-[#1C1C1E] text-white shadow-2xs' 
-                  : 'text-[#48484A] hover:text-[#1C1C1E] hover:bg-[#F5F5F7]'
-              }`}
-            >
-              <Calculator className="w-3.5 h-3.5" />
-              Estimates & Quotes ({estimates.length})
-            </button>
-
-            <button
-              onClick={() => { setActiveTab('studio'); setStatusFilter('all'); }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                activeTab === 'studio' 
-                  ? 'bg-emerald-600 text-white shadow-2xs' 
-                  : 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Live Document Studio (Wave WYSIWYG)
-            </button>
-
-            <button
               onClick={() => { setActiveTab('invoices'); setStatusFilter('all'); }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'invoices' 
-                  ? 'bg-[#1C1C1E] text-white shadow-2xs' 
+                  ? 'bg-emerald-600 text-white shadow-2xs' 
                   : 'text-[#48484A] hover:text-[#1C1C1E] hover:bg-[#F5F5F7]'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              Invoices ({invoices.length})
+              <span>Invoices ({invoices.length})</span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('estimates'); setStatusFilter('all'); }}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                activeTab === 'estimates' 
+                  ? 'bg-emerald-600 text-white shadow-2xs' 
+                  : 'text-[#48484A] hover:text-[#1C1C1E] hover:bg-[#F5F5F7]'
+              }`}
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              <span>Quotes ({estimates.length})</span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('live_dispatches'); setStatusFilter('all'); }}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                activeTab === 'live_dispatches' 
+                  ? 'bg-emerald-600 text-white shadow-2xs' 
+                  : 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
+              }`}
+            >
+              <Truck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Travel & Dispatches ({projects.length})</span>
             </button>
 
             <button
               onClick={() => { setActiveTab('payments'); setStatusFilter('all'); }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'payments' 
-                  ? 'bg-[#1C1C1E] text-white shadow-2xs' 
+                  ? 'bg-emerald-600 text-white shadow-2xs' 
                   : 'text-[#48484A] hover:text-[#1C1C1E] hover:bg-[#F5F5F7]'
               }`}
             >
               <DollarSign className="w-3.5 h-3.5" />
-              Payments Ledger ({payments.length})
+              <span>Payments in Action ({payments.length})</span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('studio'); setStatusFilter('all'); }}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                activeTab === 'studio' 
+                  ? 'bg-[#1C1C1E] text-white shadow-2xs' 
+                  : 'text-[#48484A] hover:text-[#1C1C1E] hover:bg-[#F5F5F7]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span>Wave Live Studio</span>
             </button>
 
             <button
               onClick={() => { setActiveTab('customers'); setStatusFilter('all'); }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'customers' 
-                  ? 'bg-[#1C1C1E] text-white shadow-2xs' 
+                  ? 'bg-emerald-600 text-white shadow-2xs' 
                   : 'text-[#48484A] hover:text-[#1C1C1E] hover:bg-[#F5F5F7]'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
-              Customers ({customers.length})
+              <span>Customers ({customers.length})</span>
             </button>
 
             <button
               onClick={() => { setActiveTab('fuel_rules'); setStatusFilter('all'); }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'fuel_rules' 
-                  ? 'bg-[#1C1C1E] text-white shadow-2xs' 
+                  ? 'bg-emerald-600 text-white shadow-2xs' 
                   : 'text-[#48484A] hover:text-[#1C1C1E] hover:bg-[#F5F5F7]'
               }`}
             >
               <Fuel className="w-3.5 h-3.5" />
-              Fuel Surcharge Index
+              <span>Fuel (DOE)</span>
             </button>
           </div>
 
@@ -1241,105 +1285,173 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                 </button>
               </div>
             ) : viewMode === 'table' ? (
-              /* Structured Table View */
-              <div className="bg-white border border-[#E5E5EA] rounded-xl overflow-hidden shadow-2xs">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-[#1C1C1E]">
-                    <thead className="bg-[#F5F5F7] text-[#48484A] text-[11px] uppercase font-bold border-b border-[#E5E5EA]">
-                      <tr>
-                        <th className="px-4 py-3">Invoice #</th>
-                        <th className="px-4 py-3">Customer</th>
-                        <th className="px-4 py-3">Load #</th>
-                        <th className="px-4 py-3">Issue Date</th>
-                        <th className="px-4 py-3">Due Date</th>
-                        <th className="px-4 py-3 text-right">Total Amount</th>
-                        <th className="px-4 py-3 text-right">Balance Due</th>
-                        <th className="px-4 py-3 text-center">Status</th>
-                        <th className="px-4 py-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E5E5EA]">
-                      {filteredInvoices.map(inv => {
-                        const paid = inv.amountPaid || 0;
-                        const balance = Math.max(0, inv.totalAmount - paid);
-                        const isPaid = balance === 0 && inv.totalAmount > 0;
+              <>
+                {/* Desktop Table View */}
+                <div className="hidden md:block bg-white border border-[#E5E5EA] rounded-xl overflow-hidden shadow-2xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs text-[#1C1C1E]">
+                      <thead className="bg-[#F5F5F7] text-[#48484A] text-[11px] uppercase font-bold border-b border-[#E5E5EA]">
+                        <tr>
+                          <th className="px-4 py-3">Invoice #</th>
+                          <th className="px-4 py-3">Customer</th>
+                          <th className="px-4 py-3">Load #</th>
+                          <th className="px-4 py-3">Issue Date</th>
+                          <th className="px-4 py-3">Due Date</th>
+                          <th className="px-4 py-3 text-right">Total Amount</th>
+                          <th className="px-4 py-3 text-right">Balance Due</th>
+                          <th className="px-4 py-3 text-center">Status</th>
+                          <th className="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E5EA]">
+                        {filteredInvoices.map(inv => {
+                          const paid = inv.amountPaid || 0;
+                          const balance = Math.max(0, inv.totalAmount - paid);
+                          const isPaid = balance === 0 && inv.totalAmount > 0;
 
-                        return (
-                          <tr key={inv.id} className="hover:bg-[#F9F9FA] transition-colors">
-                            <td className="px-4 py-3 font-mono font-bold text-emerald-700">
-                              {inv.invoiceNumber}
-                            </td>
-                            <td className="px-4 py-3 font-bold text-[#1C1C1E]">
-                              {inv.customerName}
-                            </td>
-                            <td className="px-4 py-3 font-mono text-[#8E8E93]">
-                              {inv.loadNumber || '-'}
-                            </td>
-                            <td className="px-4 py-3 text-[#48484A]">
-                              {inv.issueDate}
-                            </td>
-                            <td className="px-4 py-3 text-[#48484A]">
-                              {inv.dueDate}
-                            </td>
-                            <td className="px-4 py-3 text-right font-bold text-[#1C1C1E]">
-                              ${inv.totalAmount.toFixed(2)}
-                            </td>
-                            <td className={`px-4 py-3 text-right font-black ${balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-                              ${balance.toFixed(2)}
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                                isPaid 
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                                  : paid > 0 
-                                  ? 'bg-cyan-50 text-cyan-700 border border-cyan-200' 
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-                              }`}>
-                                {isPaid ? 'Paid' : paid > 0 ? 'Partially Paid' : 'Unpaid'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  onClick={() => openInStudio({ type: 'invoice', data: inv })}
-                                  title="Open in Wave WYSIWYG Studio"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-semibold border border-emerald-200 transition-colors cursor-pointer"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                  <span>Edit in Studio</span>
-                                </button>
-                                {!isPaid && (
+                          return (
+                            <tr key={inv.id} className="hover:bg-[#F9F9FA] transition-colors">
+                              <td className="px-4 py-3 font-mono font-bold text-emerald-700">
+                                {inv.invoiceNumber}
+                              </td>
+                              <td className="px-4 py-3 font-bold text-[#1C1C1E]">
+                                {inv.customerName}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-[#8E8E93]">
+                                {inv.loadNumber || '-'}
+                              </td>
+                              <td className="px-4 py-3 text-[#48484A]">
+                                {inv.issueDate}
+                              </td>
+                              <td className="px-4 py-3 text-[#48484A]">
+                                {inv.dueDate}
+                              </td>
+                              <td className="px-4 py-3 text-right font-bold text-[#1C1C1E]">
+                                ${inv.totalAmount.toFixed(2)}
+                              </td>
+                              <td className={`px-4 py-3 text-right font-black ${balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                                ${balance.toFixed(2)}
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                  isPaid 
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
+                                    : paid > 0 
+                                    ? 'bg-cyan-50 text-cyan-700 border border-cyan-200' 
+                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                }`}>
+                                  {isPaid ? 'Paid' : paid > 0 ? 'Partially Paid' : 'Unpaid'}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <div className="flex items-center justify-end gap-1.5">
                                   <button
-                                    onClick={() => handleOpenRecordPayment(inv)}
-                                    title="Record Payment"
+                                    onClick={() => openInStudio({ type: 'invoice', data: inv })}
+                                    title="Open in Wave WYSIWYG Studio"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-semibold border border-emerald-200 transition-colors cursor-pointer"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                    <span>Edit in Studio</span>
+                                  </button>
+                                  {!isPaid && (
+                                    <button
+                                      onClick={() => handleOpenRecordPayment(inv)}
+                                      title="Record Payment"
+                                      className="p-1.5 bg-slate-100 hover:bg-slate-200 text-[#1C1C1E] rounded-lg border border-[#E5E5EA] transition-colors cursor-pointer"
+                                    >
+                                      <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handleDownloadInvoicePDF(inv)}
+                                    title="Download Official Carrier PDF"
                                     className="p-1.5 bg-slate-100 hover:bg-slate-200 text-[#1C1C1E] rounded-lg border border-[#E5E5EA] transition-colors cursor-pointer"
                                   >
-                                    <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                                    <Download className="w-3.5 h-3.5" />
                                   </button>
-                                )}
-                                <button
-                                  onClick={() => handleDownloadInvoicePDF(inv)}
-                                  title="Download Official Carrier PDF"
-                                  className="p-1.5 bg-slate-100 hover:bg-slate-200 text-[#1C1C1E] rounded-lg border border-[#E5E5EA] transition-colors cursor-pointer"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteInvoice(inv.id)}
-                                  title="Delete Invoice"
-                                  className="p-1.5 hover:bg-rose-50 text-rose-600 rounded-lg border border-transparent hover:border-rose-200 transition-colors cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                                  <button
+                                    onClick={() => handleDeleteInvoice(inv.id)}
+                                    title="Delete Invoice"
+                                    className="p-1.5 hover:bg-rose-50 text-rose-600 rounded-lg border border-transparent hover:border-rose-200 transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+
+                {/* Mobile Feed View when table selected on small screen */}
+                <div className="md:hidden space-y-3">
+                  {filteredInvoices.map(inv => {
+                    const paid = inv.amountPaid || 0;
+                    const balance = Math.max(0, inv.totalAmount - paid);
+                    const isPaid = balance === 0 && inv.totalAmount > 0;
+
+                    return (
+                      <div key={inv.id} className="bg-white border border-[#E5E5EA] rounded-xl p-4 shadow-2xs space-y-3">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                              {inv.invoiceNumber}
+                            </span>
+                            <h3 className="font-bold text-[#1C1C1E] text-sm mt-1.5">{inv.customerName}</h3>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isPaid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          }`}>
+                            {isPaid ? 'Paid' : 'Unpaid'}
+                          </span>
+                        </div>
+
+                        <div className="bg-[#F5F5F7] p-2.5 rounded-lg flex items-center justify-between text-xs border border-[#E5E5EA]">
+                          <div>
+                            <span className="text-[9px] text-gray-500 uppercase font-bold block">Total Amount</span>
+                            <span className="font-black text-gray-900">${inv.totalAmount.toFixed(2)}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[9px] text-gray-500 uppercase font-bold block">Balance Due</span>
+                            <span className={`font-black ${balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                              ${balance.toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
+                          <button
+                            onClick={() => openInStudio({ type: 'invoice', data: inv })}
+                            className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
+                            Studio
+                          </button>
+                          <div className="flex items-center gap-1.5">
+                            {!isPaid && (
+                              <button
+                                onClick={() => handleOpenRecordPayment(inv)}
+                                className="px-3 py-1.5 bg-[#1C1C1E] text-white rounded-lg text-xs font-bold cursor-pointer"
+                              >
+                                Record Pay
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDownloadInvoicePDF(inv)}
+                              className="p-1.5 bg-slate-100 text-[#1C1C1E] rounded-lg border border-[#E5E5EA] cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             ) : (
               /* Card Grid View */
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1448,96 +1560,158 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                 </button>
               </div>
             ) : viewMode === 'table' ? (
-              /* Structured Table View */
-              <div className="bg-white border border-[#E5E5EA] rounded-xl overflow-hidden shadow-2xs">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-[#1C1C1E]">
-                    <thead className="bg-[#F5F5F7] text-[#48484A] text-[11px] uppercase font-bold border-b border-[#E5E5EA]">
-                      <tr>
-                        <th className="px-4 py-3">Quote #</th>
-                        <th className="px-4 py-3">Customer</th>
-                        <th className="px-4 py-3">Route Corridor</th>
-                        <th className="px-4 py-3">Equipment</th>
-                        <th className="px-4 py-3 text-right">Miles</th>
-                        <th className="px-4 py-3 text-right">Total Quote</th>
-                        <th className="px-4 py-3 text-center">Status</th>
-                        <th className="px-4 py-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E5E5EA]">
-                      {filteredEstimates.map(est => (
-                        <tr key={est.id} className="hover:bg-[#F9F9FA] transition-colors">
-                          <td className="px-4 py-3 font-mono font-bold text-indigo-700">
-                            {est.quoteNumber}
-                          </td>
-                          <td className="px-4 py-3 font-bold text-[#1C1C1E]">
-                            {est.customerName}
-                          </td>
-                          <td className="px-4 py-3 text-[#48484A]">
-                            <span className="font-semibold text-[#1C1C1E]">{est.originCity}, {est.originState}</span>
-                            <span className="text-[#8E8E93] mx-1.5">→</span>
-                            <span className="font-semibold text-[#1C1C1E]">{est.destCity}, {est.destState}</span>
-                          </td>
-                          <td className="px-4 py-3 text-[#8E8E93]">
-                            {est.equipmentType}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono font-medium text-[#1C1C1E]">
-                            {est.loadedMiles} mi
-                          </td>
-                          <td className="px-4 py-3 text-right font-black text-emerald-700">
-                            ${est.totalQuoteAmount.toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                              est.status === 'accepted' || est.status === 'converted_to_load'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : est.status === 'sent_to_customer'
-                                ? 'bg-cyan-50 text-cyan-700 border border-cyan-200'
-                                : 'bg-slate-100 text-[#48484A] border border-[#E5E5EA]'
-                            }`}>
-                              {est.status.replace(/_/g, ' ')}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => openInStudio({ type: 'estimate', data: est })}
-                                title="Open in Wave WYSIWYG Studio"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-semibold border border-emerald-200 transition-colors cursor-pointer"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                                <span>Edit in Studio</span>
-                              </button>
-                              <button
-                                onClick={() => handleConvertEstimateToInvoice(est)}
-                                title="Convert Estimate to Invoice"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1C1C1E] hover:bg-black text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-                              >
-                                <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
-                                <span>Convert to Invoice</span>
-                              </button>
-                              <button
-                                onClick={() => handleDownloadEstimatePDF(est)}
-                                title="Download PDF"
-                                className="p-1.5 bg-slate-100 hover:bg-slate-200 text-[#1C1C1E] rounded-lg border border-[#E5E5EA] transition-colors cursor-pointer"
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteEstimate(est.id)}
-                                title="Delete Estimate"
-                                className="p-1.5 hover:bg-rose-50 text-rose-600 rounded-lg border border-transparent hover:border-rose-200 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
+              <>
+                {/* Desktop Table View */}
+                <div className="hidden md:block bg-white border border-[#E5E5EA] rounded-xl overflow-hidden shadow-2xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs text-[#1C1C1E]">
+                      <thead className="bg-[#F5F5F7] text-[#48484A] text-[11px] uppercase font-bold border-b border-[#E5E5EA]">
+                        <tr>
+                          <th className="px-4 py-3">Quote #</th>
+                          <th className="px-4 py-3">Customer</th>
+                          <th className="px-4 py-3">Route Corridor</th>
+                          <th className="px-4 py-3">Equipment</th>
+                          <th className="px-4 py-3 text-right">Miles</th>
+                          <th className="px-4 py-3 text-right">Total Quote</th>
+                          <th className="px-4 py-3 text-center">Status</th>
+                          <th className="px-4 py-3 text-right">Actions</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E5EA]">
+                        {filteredEstimates.map(est => (
+                          <tr key={est.id} className="hover:bg-[#F9F9FA] transition-colors">
+                            <td className="px-4 py-3 font-mono font-bold text-indigo-700">
+                              {est.quoteNumber}
+                            </td>
+                            <td className="px-4 py-3 font-bold text-[#1C1C1E]">
+                              {est.customerName}
+                            </td>
+                            <td className="px-4 py-3 text-[#48484A]">
+                              <span className="font-semibold text-[#1C1C1E]">{est.originCity}, {est.originState}</span>
+                              <span className="text-[#8E8E93] mx-1.5">→</span>
+                              <span className="font-semibold text-[#1C1C1E]">{est.destCity}, {est.destState}</span>
+                            </td>
+                            <td className="px-4 py-3 text-[#8E8E93]">
+                              {est.equipmentType}
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono font-medium text-[#1C1C1E]">
+                              {est.loadedMiles} mi
+                            </td>
+                            <td className="px-4 py-3 text-right font-black text-emerald-700">
+                              ${est.totalQuoteAmount.toFixed(2)}
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                est.status === 'accepted' || est.status === 'converted_to_load'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : est.status === 'sent_to_customer'
+                                  ? 'bg-cyan-50 text-cyan-700 border border-cyan-200'
+                                  : 'bg-slate-100 text-[#48484A] border border-[#E5E5EA]'
+                              }`}>
+                                {est.status.replace(/_/g, ' ')}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => openInStudio({ type: 'estimate', data: est })}
+                                  title="Open in Wave WYSIWYG Studio"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-semibold border border-emerald-200 transition-colors cursor-pointer"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <span>Edit in Studio</span>
+                                </button>
+                                <button
+                                  onClick={() => handleConvertEstimateToInvoice(est)}
+                                  title="Convert Estimate to Invoice"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1C1C1E] hover:bg-black text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                                >
+                                  <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+                                  <span>Convert to Invoice</span>
+                                </button>
+                                <button
+                                  onClick={() => handleDownloadEstimatePDF(est)}
+                                  title="Download PDF"
+                                  className="p-1.5 bg-slate-100 hover:bg-slate-200 text-[#1C1C1E] rounded-lg border border-[#E5E5EA] transition-colors cursor-pointer"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteEstimate(est.id)}
+                                  title="Delete Estimate"
+                                  className="p-1.5 hover:bg-rose-50 text-rose-600 rounded-lg border border-transparent hover:border-rose-200 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+
+                {/* Mobile Feed View when table selected on small screen */}
+                <div className="md:hidden space-y-3">
+                  {filteredEstimates.map(est => (
+                    <div key={est.id} className="bg-white border border-[#E5E5EA] rounded-xl p-4 shadow-2xs space-y-3">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                            {est.quoteNumber}
+                          </span>
+                          <h3 className="font-bold text-[#1C1C1E] text-sm mt-1.5">{est.customerName}</h3>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F5F5F7] text-gray-700 border border-[#E5E5EA] capitalize">
+                          {est.status.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+
+                      <div className="bg-[#F5F5F7] p-2.5 rounded-lg space-y-1 border border-[#E5E5EA] text-xs">
+                        <div className="flex items-center justify-between font-bold text-[#1C1C1E]">
+                          <span>{est.originCity}, {est.originState}</span>
+                          <span className="text-gray-400">→</span>
+                          <span>{est.destCity}, {est.destState}</span>
+                        </div>
+                        <div className="flex justify-between text-gray-500 text-[11px] pt-1 border-t border-[#E5E5EA]">
+                          <span>{est.equipmentType}</span>
+                          <span className="font-mono font-medium">{est.loadedMiles} mi</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-gray-500 text-[10px] uppercase font-bold">Total Quote Rate</span>
+                        <span className="text-base font-black font-mono text-emerald-700">${est.totalQuoteAmount.toFixed(2)}</span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
+                        <button
+                          onClick={() => openInStudio({ type: 'estimate', data: est })}
+                          className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
+                          Studio
+                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => handleConvertEstimateToInvoice(est)}
+                            className="px-3 py-1.5 bg-[#1C1C1E] text-white rounded-lg text-xs font-bold cursor-pointer"
+                          >
+                            Convert
+                          </button>
+                          <button
+                            onClick={() => handleDownloadEstimatePDF(est)}
+                            className="p-1.5 bg-slate-100 text-[#1C1C1E] rounded-lg border border-[#E5E5EA] cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : (
               /* Card Grid View */
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1636,9 +1810,9 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full md:w-auto">
                 {/* Toggle between Invoice & Estimate */}
-                <div className="bg-[#F5F5F7] p-1 rounded-xl border border-[#E5E5EA] flex items-center">
+                <div className="col-span-2 sm:col-auto bg-[#F5F5F7] p-1 rounded-xl border border-[#E5E5EA] flex items-center justify-center">
                   <button
                     type="button"
                     onClick={() => setStudioDoc(prev => ({
@@ -1646,7 +1820,7 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                       docType: 'invoice',
                       docNumber: prev.docNumber.startsWith('INV') ? prev.docNumber : `INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`
                     }))}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
                       studioDoc.docType === 'invoice' 
                         ? 'bg-emerald-600 text-white shadow-2xs' 
                         : 'text-[#48484A] hover:text-[#1C1C1E]'
@@ -1661,7 +1835,7 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                       docType: 'estimate',
                       docNumber: prev.docNumber.startsWith('EST') ? prev.docNumber : `EST-${Math.floor(1000 + Math.random() * 9000)}`
                     }))}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
                       studioDoc.docType === 'estimate' 
                         ? 'bg-indigo-600 text-white shadow-2xs' 
                         : 'text-[#48484A] hover:text-[#1C1C1E]'
@@ -1675,7 +1849,7 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                 <select
                   value={studioDoc.status}
                   onChange={e => setStudioDoc(prev => ({ ...prev, status: e.target.value as any }))}
-                  className="bg-[#F5F5F7] border border-[#E5E5EA] text-xs font-semibold text-[#1C1C1E] rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600 cursor-pointer"
+                  className="col-span-2 sm:col-auto bg-[#F5F5F7] border border-[#E5E5EA] text-xs font-semibold text-[#1C1C1E] rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="draft">Status: Draft</option>
                   <option value="sent">Status: Sent to Shipper</option>
@@ -1695,7 +1869,7 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                       }));
                       showToast('Converted Estimate to Invoice Mode!');
                     }}
-                    className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold border border-indigo-200 flex items-center gap-1.5 transition-all cursor-pointer"
+                    className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold border border-indigo-200 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     title="Convert Estimate directly to Invoice"
                   >
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1706,7 +1880,7 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                 <button
                   type="button"
                   onClick={handleDownloadStudioPDF}
-                  className="px-3.5 py-2 bg-[#1C1C1E] hover:bg-black text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                  className="px-3 py-2 bg-[#1C1C1E] hover:bg-black text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
                   title="Download PDF"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-400" />
@@ -1716,7 +1890,7 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-3 py-2 bg-white hover:bg-slate-50 text-[#1C1C1E] rounded-xl text-xs font-semibold border border-[#E5E5EA] flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                  className="px-3 py-2 bg-white hover:bg-slate-50 text-[#1C1C1E] rounded-xl text-xs font-semibold border border-[#E5E5EA] flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
                   title="Print Document"
                 >
                   <Printer className="w-3.5 h-3.5 text-[#8E8E93]" />
@@ -1726,7 +1900,7 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                 <button
                   type="button"
                   onClick={handleSendStudioEmail}
-                  className="px-3 py-2 bg-white hover:bg-slate-50 text-[#1C1C1E] rounded-xl text-xs font-semibold border border-[#E5E5EA] flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                  className="px-3 py-2 bg-white hover:bg-slate-50 text-[#1C1C1E] rounded-xl text-xs font-semibold border border-[#E5E5EA] flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
                   title="Email to Broker via Gmail"
                 >
                   <Send className="w-3.5 h-3.5 text-blue-600" />
@@ -1736,7 +1910,7 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveStudioDoc}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  className="col-span-2 sm:col-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   <span>Save Document</span>
@@ -1745,8 +1919,8 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
             </div>
 
             {/* Live WYSIWYG Document Canvas */}
-            <div className="bg-[#EFEFF4] border border-[#E5E5EA] rounded-2xl p-4 sm:p-10 flex justify-center shadow-inner overflow-x-auto">
-              <div className="bg-white text-slate-900 w-full max-w-4xl rounded-xl shadow-xl p-6 sm:p-12 border border-[#E5E5EA] space-y-8 text-sm font-sans relative">
+            <div className="bg-[#EFEFF4] border border-[#E5E5EA] rounded-xl sm:rounded-2xl p-1 sm:p-6 lg:p-10 flex justify-center shadow-inner overflow-x-hidden">
+              <div className="bg-white text-slate-900 w-full max-w-4xl rounded-xl shadow-xl p-3.5 sm:p-8 lg:p-12 border border-[#E5E5EA] space-y-5 sm:space-y-8 text-sm font-sans relative min-w-0">
                 
                 {/* Real Status Watermark Stamp */}
                 {studioDoc.status === 'paid' && (
@@ -1993,17 +2167,18 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                   </div>
                 </div>
 
-                {/* Interactive Itemized Line Items Table */}
+                {/* Interactive Itemized Line Items Table / Mobile Cards */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
                       Itemized Freight Transportation & Accessorials
                     </h3>
-                    <span className="text-[11px] text-slate-500">Click any field to edit directly</span>
+                    <span className="text-[11px] text-slate-500 hidden sm:inline">Click any field to edit directly</span>
                   </div>
 
-                  <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-                    <table className="w-full text-left text-xs">
+                  {/* Desktop Table View */}
+                  <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto shadow-xs">
+                    <table className="w-full min-w-[540px] text-left text-xs">
                       <thead className="bg-slate-900 text-white font-bold uppercase text-[11px]">
                         <tr>
                           <th className="px-4 py-3">Description</th>
@@ -2075,6 +2250,78 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                         ))}
                       </tbody>
                     </table>
+                  </div>
+
+                  {/* Mobile Stacked Card Feed View */}
+                  <div className="md:hidden space-y-3">
+                    {studioDoc.lineItems.map((item, idx) => (
+                      <div key={item.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5 shadow-2xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold font-mono text-slate-500 uppercase">Item #{idx + 1}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-black font-mono text-emerald-700">${item.amount.toFixed(2)}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleStudioRemoveLineItem(item.id)}
+                              disabled={studioDoc.lineItems.length <= 1}
+                              className="text-slate-400 hover:text-rose-600 disabled:opacity-20 p-1 cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[9px] uppercase font-bold text-slate-500 block">Description</label>
+                          <input
+                            type="text"
+                            value={item.description}
+                            onChange={e => handleStudioUpdateLineItem(item.id, 'description', e.target.value)}
+                            className="w-full text-xs font-semibold text-slate-900 bg-white border border-slate-300 rounded px-2 py-1.5 focus:outline-none focus:border-emerald-600"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div>
+                            <label className="text-[9px] uppercase font-bold text-slate-500 block">Category</label>
+                            <select
+                              value={item.category}
+                              onChange={e => handleStudioUpdateLineItem(item.id, 'category', e.target.value)}
+                              className="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] text-slate-800"
+                            >
+                              <option value="linehaul">Linehaul</option>
+                              <option value="fuel_surcharge">Fuel</option>
+                              <option value="detention">Detention</option>
+                              <option value="lumper">Lumper</option>
+                              <option value="stop_off">Stop-Off</option>
+                              <option value="hazmat">Hazmat</option>
+                              <option value="other">Other</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="text-[9px] uppercase font-bold text-slate-500 block">Qty / Miles</label>
+                            <input
+                              type="number"
+                              value={item.quantity}
+                              onChange={e => handleStudioUpdateLineItem(item.id, 'quantity', e.target.value)}
+                              className="w-full font-mono text-xs text-slate-900 bg-white border border-slate-300 rounded px-2 py-1 focus:outline-none focus:border-emerald-600"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-[9px] uppercase font-bold text-slate-500 block">Rate ($)</label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={item.rate}
+                              onChange={e => handleStudioUpdateLineItem(item.id, 'rate', e.target.value)}
+                              className="w-full font-mono text-xs text-slate-900 bg-white border border-slate-300 rounded px-2 py-1 focus:outline-none focus:border-emerald-600"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                   {/* Add Line Item Toolbar */}
@@ -2245,7 +2492,8 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs text-[#1C1C1E]">
                 <thead className="bg-[#F5F5F7] text-[#48484A] text-[11px] uppercase font-bold border-b border-[#E5E5EA]">
                   <tr>
@@ -2276,6 +2524,30 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile Stacked Card Feed View */}
+            <div className="md:hidden space-y-3">
+              {payments.map(p => (
+                <div key={p.id} className="bg-[#F9F9FA] border border-[#E5E5EA] rounded-xl p-3.5 space-y-2 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      {p.invoiceNumber}
+                    </span>
+                    <span className="text-[10px] font-bold text-gray-500 font-mono">{p.paymentDate}</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <div>
+                      <div className="font-bold text-xs text-[#1C1C1E]">{p.customerName}</div>
+                      <div className="text-[10px] text-gray-500 font-mono">{p.referenceNumber} · {p.paymentMethod}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[9px] uppercase font-bold text-gray-400">Settled</div>
+                      <div className="text-sm font-black font-mono text-emerald-700">${p.amount.toFixed(2)}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -2382,6 +2654,153 @@ export const FreightEstimatesHub: React.FC<FreightEstimatesHubProps> = ({
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: TRAVEL & LIVE DISPATCHES IN ACTION */}
+        {activeTab === 'live_dispatches' && (
+          <div className="space-y-4">
+            <div className="bg-white border border-[#E5E5EA] rounded-xl p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[#1C1C1E] flex items-center gap-2">
+                  <div className="p-1.5 bg-emerald-50 text-emerald-700 rounded-lg border border-emerald-200">
+                    <Truck className="w-4 h-4" />
+                  </div>
+                  <span>Active Travel & Fleet Dispatches in Action</span>
+                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-200">
+                    {projects.length} Active Loads
+                  </span>
+                </h3>
+                <p className="text-xs text-[#8E8E93] mt-0.5">
+                  Live freight corridors, assigned Medina fleet drivers, reefer temperature telematics, and direct invoicing conversion.
+                </p>
+              </div>
+
+              {onNavigateToTab && (
+                <button
+                  onClick={() => onNavigateToTab('workspace')}
+                  className="px-3 py-1.5 bg-gray-900 hover:bg-black text-white text-xs font-bold rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Google Workspace Calendar</span>
+                </button>
+              )}
+            </div>
+
+            {/* Travel & Dispatches Grid (Mobile-First Cards) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {projects.map((proj) => {
+                const matchedInvoice = invoices.find(i => i.projectId === proj.id || (proj.loadNumber && i.loadNumber === proj.loadNumber));
+                const isPaid = matchedInvoice && (matchedInvoice.status === 'paid' || (matchedInvoice.amountPaid || 0) >= matchedInvoice.totalAmount);
+                const hasInvoice = Boolean(matchedInvoice);
+
+                return (
+                  <div key={proj.id} className="bg-white border border-[#E5E5EA] rounded-xl p-4 sm:p-5 shadow-2xs hover:shadow-xs transition-all space-y-3.5">
+                    {/* Header: Load # & Status */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-black text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                            #{proj.loadNumber || proj.code}
+                          </span>
+                          <span className="text-[10px] font-bold text-gray-500 uppercase">{proj.equipmentType || '53ft Reefer'}</span>
+                        </div>
+                        <h4 className="font-bold text-[#1C1C1E] text-sm mt-1">{proj.customerName}</h4>
+                      </div>
+
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        proj.status === 'delivered' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
+                        proj.status === 'in_transit' ? 'bg-blue-100 text-blue-800 border border-blue-200' :
+                        'bg-amber-100 text-amber-800 border border-amber-200'
+                      }`}>
+                        {proj.status.replace(/_/g, ' ').toUpperCase()}
+                      </span>
+                    </div>
+
+                    {/* Route Corridor */}
+                    <div className="bg-[#F5F5F7] p-2.5 rounded-lg border border-[#E5E5EA] space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between font-bold text-[#1C1C1E]">
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>{proj.originCity}, {proj.originState}</span>
+                        </span>
+                        <span className="text-[#8E8E93]">→</span>
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          <span>{proj.destCity}, {proj.destState}</span>
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-[#8E8E93] pt-1 border-t border-[#E5E5EA]">
+                        <span>Driver: <strong className="text-gray-800">{proj.driverName || 'Jesus Medina'}</strong></span>
+                        <span>Truck: <strong className="text-gray-800 font-mono">{proj.truckId || 'Unit #106'}</strong></span>
+                      </div>
+                    </div>
+
+                    {/* Financial Summary */}
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <div>
+                        <span className="text-[10px] text-[#8E8E93] font-bold uppercase block">Agreed Revenue</span>
+                        <span className="text-base font-black font-mono text-emerald-700">
+                          ${(proj.estimatedRevenue || 3450).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-[#8E8E93] font-bold uppercase block">Invoice Status</span>
+                        <span className={`text-[11px] font-bold ${isPaid ? 'text-emerald-700' : hasInvoice ? 'text-amber-700' : 'text-gray-500'}`}>
+                          {isPaid ? '✓ Paid & Settled' : hasInvoice ? `Invoice #${matchedInvoice?.invoiceNumber}` : 'Pending Invoice'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-150">
+                      {matchedInvoice ? (
+                        <button
+                          onClick={() => openInStudio({ type: 'invoice', data: matchedInvoice })}
+                          className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>View Invoice</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            handleCreateNewInStudio('invoice');
+                            setStudioDoc(prev => ({
+                              ...prev,
+                              customerName: proj.customerName,
+                              loadNumber: proj.loadNumber || proj.code,
+                              originCity: proj.originCity,
+                              originState: proj.originState,
+                              destCity: proj.destCity,
+                              destState: proj.destState,
+                              equipmentType: proj.equipmentType || '53ft Refrigerated Trailer'
+                            }));
+                            showToast(`Created draft invoice for Load #${proj.loadNumber || proj.code}`);
+                          }}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Generate Invoice</span>
+                        </button>
+                      )}
+
+                      <div className="flex items-center gap-1.5">
+                        {onOpenPDFSummaryModal && (
+                          <button
+                            onClick={() => onOpenPDFSummaryModal(proj)}
+                            className="p-1.5 bg-slate-100 hover:bg-slate-200 text-[#1C1C1E] rounded-lg border border-[#E5E5EA] cursor-pointer"
+                            title="Download Load Rate Con & POD Summary"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

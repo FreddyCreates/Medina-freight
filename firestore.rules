@@ -1,0 +1,466 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'AlfredoJrMedi@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is int || data[key] is float);
+    }
+
+    // Entity Validators
+    function isValidEstimate(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'quoteNumber', 'customerName', 'totalQuoteAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'quoteNumber', 'customerName', 'customerEmail', 'customerPhone',
+          'originCity', 'originState', 'originZip', 'destCity', 'destState', 'destZip',
+          'equipmentType', 'loadedMiles', 'deadheadMiles', 'totalMiles', 'ratePerMile',
+          'linehaulTotal', 'baseLinehaul', 'fuelSurchargePerMile', 'fuelSurchargeTotal',
+          'accessorials', 'totalQuoteAmount', 'targetMarginPct', 'estimatedDriverPay',
+          'estimatedNetProfit', 'pickupDate', 'deliveryDate', 'commodity', 'weightLbs',
+          'specialInstructions', 'status', 'notes', 'createdAt', 'expiresAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 64
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidOptionalString(data, 'customerEmail', 160)
+        && isValidOptionalString(data, 'customerPhone', 40)
+        && isValidOptionalString(data, 'originCity', 80)
+        && isValidOptionalString(data, 'originState', 16)
+        && isValidOptionalString(data, 'originZip', 16)
+        && isValidOptionalString(data, 'destCity', 80)
+        && isValidOptionalString(data, 'destState', 16)
+        && isValidOptionalString(data, 'destZip', 16)
+        && (!('equipmentType' in data) || data.equipmentType in ['53ft Dry Van', '53ft Reefer', 'Flatbed', 'Stepdeck', 'Power Only'])
+        && isValidOptionalNumber(data, 'loadedMiles')
+        && isValidOptionalNumber(data, 'deadheadMiles')
+        && isValidOptionalNumber(data, 'totalMiles')
+        && isValidOptionalNumber(data, 'ratePerMile')
+        && isValidOptionalNumber(data, 'linehaulTotal')
+        && isValidOptionalNumber(data, 'baseLinehaul')
+        && isValidOptionalNumber(data, 'fuelSurchargePerMile')
+        && isValidOptionalNumber(data, 'fuelSurchargeTotal')
+        && (!('accessorials' in data) || (data.accessorials is list && data.accessorials.size() <= 20))
+        && (data.totalQuoteAmount is int || data.totalQuoteAmount is float) && data.totalQuoteAmount >= 0
+        && isValidOptionalNumber(data, 'targetMarginPct')
+        && isValidOptionalNumber(data, 'estimatedDriverPay')
+        && isValidOptionalNumber(data, 'estimatedNetProfit')
+        && isValidOptionalString(data, 'pickupDate', 32)
+        && isValidOptionalString(data, 'deliveryDate', 32)
+        && isValidOptionalString(data, 'commodity', 160)
+        && isValidOptionalNumber(data, 'weightLbs')
+        && isValidOptionalString(data, 'specialInstructions', 500)
+        && data.status in ['draft', 'sent_to_customer', 'accepted', 'declined', 'converted_to_load']
+        && isValidOptionalString(data, 'notes', 1000)
+        && isValidOptionalString(data, 'expiresAt', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'invoiceNumber', 'projectId', 'loadNumber', 'customerName', 'totalAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'invoiceNumber', 'projectId', 'loadNumber', 'customerName',
+          'customerEmail', 'billingAddress', 'paymentTerms', 'issueDate', 'dueDate',
+          'lineItems', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'amountPaid',
+          'balanceDue', 'status', 'attachedDocIds', 'approvalNotes', 'reviewedBy',
+          'reviewedAt', 'factoringBatchNumber', 'factoringStatus', 'correctionsLog',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 64
+        && isValidId(data.projectId)
+        && data.loadNumber is string && data.loadNumber.size() >= 1 && data.loadNumber.size() <= 64
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidOptionalString(data, 'customerEmail', 160)
+        && isValidOptionalString(data, 'billingAddress', 240)
+        && isValidOptionalString(data, 'paymentTerms', 64)
+        && isValidOptionalString(data, 'issueDate', 32)
+        && isValidOptionalString(data, 'dueDate', 32)
+        && (!('lineItems' in data) || (data.lineItems is list && data.lineItems.size() <= 50))
+        && isValidOptionalNumber(data, 'subtotal')
+        && isValidOptionalNumber(data, 'taxRate')
+        && isValidOptionalNumber(data, 'taxAmount')
+        && (data.totalAmount is int || data.totalAmount is float) && data.totalAmount >= 0
+        && isValidOptionalNumber(data, 'amountPaid')
+        && isValidOptionalNumber(data, 'balanceDue')
+        && data.status in ['draft', 'needs_review', 'pre_approval', 'final_approval', 'ready_to_send', 'sent', 'partially_paid', 'paid', 'reconciled', 'void', 'invoiced', 'approved']
+        && (!('attachedDocIds' in data) || (data.attachedDocIds is list && data.attachedDocIds.size() <= 20))
+        && isValidOptionalString(data, 'approvalNotes', 500)
+        && isValidOptionalString(data, 'reviewedBy', 120)
+        && isValidOptionalString(data, 'reviewedAt', 40)
+        && isValidOptionalString(data, 'factoringBatchNumber', 64)
+        && (!('factoringStatus' in data) || data.factoringStatus in ['unassigned', 'submitted', 'funded', 'direct_billed', 'eligible'])
+        && (!('correctionsLog' in data) || (data.correctionsLog is list && data.correctionsLog.size() <= 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'code', 'loadNumber', 'customerName', 'status', 'estimatedRevenue', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'code', 'loadNumber', 'customerName', 'customerCode',
+          'originCity', 'originState', 'originAddress', 'destCity', 'destState', 'destAddress',
+          'status', 'driverName', 'driverPhone', 'truckId', 'trailerId', 'pickupDate',
+          'deliveryDate', 'estimatedRevenue', 'linehaulPay', 'fuelSurcharge',
+          'equipmentType', 'reeferSetpoint', 'progress', 'commodities', 'commodity',
+          'weightLbs', 'documentsCount', 'associatedInvoiceId', 'telemetry',
+          'tripStops', 'tasks', 'comments', 'activeCollaboratorIds', 'lastUpdated',
+          'detentionClaimAmount', 'trackingUrl', 'googleCalendarPickupEventId',
+          'googleCalendarPickupLink', 'googleCalendarDeliveryEventId',
+          'googleCalendarDeliveryLink', 'lastCalendarSyncedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 64
+        && data.loadNumber is string && data.loadNumber.size() >= 1 && data.loadNumber.size() <= 64
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidOptionalString(data, 'customerCode', 32)
+        && isValidOptionalString(data, 'originCity', 80)
+        && isValidOptionalString(data, 'originState', 16)
+        && isValidOptionalString(data, 'originAddress', 200)
+        && isValidOptionalString(data, 'destCity', 80)
+        && isValidOptionalString(data, 'destState', 16)
+        && isValidOptionalString(data, 'destAddress', 200)
+        && data.status in ['booked', 'in_transit', 'delivered', 'paperwork_scanned', 'invoiced', 'paid']
+        && isValidOptionalString(data, 'driverName', 120)
+        && isValidOptionalString(data, 'driverPhone', 40)
+        && isValidOptionalString(data, 'truckId', 40)
+        && isValidOptionalString(data, 'trailerId', 40)
+        && isValidOptionalString(data, 'pickupDate', 32)
+        && isValidOptionalString(data, 'deliveryDate', 32)
+        && (data.estimatedRevenue is int || data.estimatedRevenue is float) && data.estimatedRevenue >= 0
+        && isValidOptionalNumber(data, 'linehaulPay')
+        && isValidOptionalNumber(data, 'fuelSurcharge')
+        && (!('equipmentType' in data) || data.equipmentType in ['53ft Dry Van', '53ft Reefer', 'Flatbed', 'Stepdeck'])
+        && isValidOptionalString(data, 'reeferSetpoint', 32)
+        && isValidOptionalNumber(data, 'progress')
+        && isValidOptionalString(data, 'commodities', 200)
+        && isValidOptionalString(data, 'commodity', 200)
+        && isValidOptionalNumber(data, 'weightLbs')
+        && isValidOptionalNumber(data, 'documentsCount')
+        && isValidOptionalString(data, 'associatedInvoiceId', 128)
+        && (!('telemetry' in data) || data.telemetry is map)
+        && (!('tripStops' in data) || (data.tripStops is list && data.tripStops.size() <= 20))
+        && (!('tasks' in data) || (data.tasks is list && data.tasks.size() <= 50))
+        && (!('comments' in data) || (data.comments is list && data.comments.size() <= 50))
+        && (!('activeCollaboratorIds' in data) || (data.activeCollaboratorIds is list && data.activeCollaboratorIds.size() <= 20))
+        && isValidOptionalString(data, 'lastUpdated', 40)
+        && isValidOptionalNumber(data, 'detentionClaimAmount')
+        && isValidOptionalString(data, 'trackingUrl', 300)
+        && isValidOptionalString(data, 'googleCalendarPickupEventId', 160)
+        && isValidOptionalString(data, 'googleCalendarPickupLink', 300)
+        && isValidOptionalString(data, 'googleCalendarDeliveryEventId', 160)
+        && isValidOptionalString(data, 'googleCalendarDeliveryLink', 300)
+        && isValidOptionalString(data, 'lastCalendarSyncedAt', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDriver(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'role', 'phone', 'email', 'cdlNumber', 'cdlState',
+          'truckNumber', 'trailerNumber', 'assignedTruckNumber', 'assignedTrailerNumber',
+          'equipmentType', 'status', 'currentLocation', 'hOSRemainingHours',
+          'medicalCardExpiry', 'hireDate', 'avatarBg', 'pinCode', 'payModel',
+          'totalMilesDriven', 'lifetimeLoadsCount', 'lifetimeEarnings', 'endorsements',
+          'preferredLanes', 'driverNotes', 'vaultDocuments', 'settlements',
+          'emergencyContactName', 'emergencyContactPhone', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidOptionalString(data, 'role', 80)
+        && isValidOptionalString(data, 'phone', 40)
+        && isValidOptionalString(data, 'email', 160)
+        && isValidOptionalString(data, 'cdlNumber', 64)
+        && isValidOptionalString(data, 'cdlState', 16)
+        && isValidOptionalString(data, 'truckNumber', 40)
+        && isValidOptionalString(data, 'trailerNumber', 40)
+        && isValidOptionalString(data, 'assignedTruckNumber', 40)
+        && isValidOptionalString(data, 'assignedTrailerNumber', 40)
+        && (!('equipmentType' in data) || data.equipmentType in ['53ft Reefer', '53ft Dry Van', 'Flatbed', 'Stepdeck'])
+        && data.status in ['available', 'dispatched', 'driving', 'on_break', 'off_duty']
+        && isValidOptionalString(data, 'currentLocation', 160)
+        && isValidOptionalNumber(data, 'hOSRemainingHours')
+        && isValidOptionalString(data, 'medicalCardExpiry', 32)
+        && isValidOptionalString(data, 'hireDate', 32)
+        && isValidOptionalString(data, 'avatarBg', 40)
+        && isValidOptionalString(data, 'pinCode', 20)
+        && isValidOptionalString(data, 'payModel', 80)
+        && isValidOptionalNumber(data, 'totalMilesDriven')
+        && isValidOptionalNumber(data, 'lifetimeLoadsCount')
+        && isValidOptionalNumber(data, 'lifetimeEarnings')
+        && (!('endorsements' in data) || (data.endorsements is list && data.endorsements.size() <= 15 && (data.endorsements.size() == 0 || data.endorsements[0] is string)))
+        && (!('preferredLanes' in data) || (data.preferredLanes is list && data.preferredLanes.size() <= 20 && (data.preferredLanes.size() == 0 || data.preferredLanes[0] is string)))
+        && (!('driverNotes' in data) || (data.driverNotes is list && data.driverNotes.size() <= 50))
+        && (!('vaultDocuments' in data) || (data.vaultDocuments is list && data.vaultDocuments.size() <= 50))
+        && (!('settlements' in data) || (data.settlements is list && data.settlements.size() <= 50))
+        && isValidOptionalString(data, 'emergencyContactName', 120)
+        && isValidOptionalString(data, 'emergencyContactPhone', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSystemConfig(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'companyName', 'dbaName', 'dotNumber', 'mcNumber', 'taxId',
+          'email', 'phone', 'address', 'city', 'state', 'zip', 'factoringCompanyName',
+          'factoringCompany', 'factoringRemitAddress', 'factoringBankName',
+          'factoringRoutingNumber', 'factoringAccountNumber', 'factoringNoticeOfAssignment',
+          'defaultPaymentTerms', 'defaultRatePerMileFloor', 'driverId', 'name', 'role',
+          'truckNumber', 'claimedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidOptionalString(data, 'companyName', 160)
+        && isValidOptionalString(data, 'dbaName', 160)
+        && isValidOptionalString(data, 'dotNumber', 32)
+        && isValidOptionalString(data, 'mcNumber', 32)
+        && isValidOptionalString(data, 'taxId', 32)
+        && isValidOptionalString(data, 'email', 160)
+        && isValidOptionalString(data, 'phone', 40)
+        && isValidOptionalString(data, 'address', 240)
+        && isValidOptionalString(data, 'city', 80)
+        && isValidOptionalString(data, 'state', 16)
+        && isValidOptionalString(data, 'zip', 20)
+        && isValidOptionalString(data, 'factoringCompanyName', 160)
+        && isValidOptionalString(data, 'factoringCompany', 160)
+        && isValidOptionalString(data, 'factoringRemitAddress', 240)
+        && isValidOptionalString(data, 'factoringBankName', 120)
+        && isValidOptionalString(data, 'factoringRoutingNumber', 32)
+        && isValidOptionalString(data, 'factoringAccountNumber', 64)
+        && isValidOptionalString(data, 'factoringNoticeOfAssignment', 500)
+        && isValidOptionalString(data, 'defaultPaymentTerms', 64)
+        && isValidOptionalNumber(data, 'defaultRatePerMileFloor')
+        && isValidOptionalString(data, 'driverId', 128)
+        && isValidOptionalString(data, 'name', 120)
+        && isValidOptionalString(data, 'role', 80)
+        && isValidOptionalString(data, 'truckNumber', 40)
+        && isValidOptionalString(data, 'claimedAt', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Admin registry (read-only by owner/admin)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // Connection test document (get only)
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    match /alvys_estimates/{estimateId} {
+      allow get: if isSignedIn() && isValidId(estimateId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(estimateId)
+        && isValidEstimate(incoming())
+        && incoming().id == estimateId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(estimateId)
+        && isValidEstimate(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && (existing().status != 'converted_to_load' || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'quoteNumber', 'customerName', 'customerEmail', 'customerPhone',
+            'originCity', 'originState', 'originZip', 'destCity', 'destState', 'destZip',
+            'equipmentType', 'loadedMiles', 'deadheadMiles', 'totalMiles', 'ratePerMile',
+            'linehaulTotal', 'baseLinehaul', 'fuelSurchargePerMile', 'fuelSurchargeTotal',
+            'accessorials', 'totalQuoteAmount', 'targetMarginPct', 'estimatedDriverPay',
+            'estimatedNetProfit', 'pickupDate', 'deliveryDate', 'commodity', 'weightLbs',
+            'specialInstructions', 'status', 'notes', 'expiresAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(estimateId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /alvys_invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().id == invoiceId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && (existing().status != 'paid' || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'invoiceNumber', 'loadNumber', 'customerName', 'customerEmail',
+            'billingAddress', 'paymentTerms', 'issueDate', 'dueDate',
+            'lineItems', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount',
+            'amountPaid', 'balanceDue', 'status', 'attachedDocIds',
+            'approvalNotes', 'reviewedBy', 'reviewedAt', 'factoringBatchNumber',
+            'factoringStatus', 'correctionsLog', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(invoiceId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /alvys_projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().id == projectId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && (existing().status != 'paid' || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'loadNumber', 'customerName', 'customerCode',
+            'originCity', 'originState', 'originAddress', 'destCity', 'destState', 'destAddress',
+            'status', 'driverName', 'driverPhone', 'truckId', 'trailerId', 'pickupDate',
+            'deliveryDate', 'estimatedRevenue', 'linehaulPay', 'fuelSurcharge',
+            'equipmentType', 'reeferSetpoint', 'progress', 'commodities', 'commodity',
+            'weightLbs', 'documentsCount', 'associatedInvoiceId', 'telemetry',
+            'tripStops', 'tasks', 'comments', 'activeCollaboratorIds', 'lastUpdated',
+            'detentionClaimAmount', 'trackingUrl', 'googleCalendarPickupEventId',
+            'googleCalendarPickupLink', 'googleCalendarDeliveryEventId',
+            'googleCalendarDeliveryLink', 'lastCalendarSyncedAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(projectId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /alvys_drivers/{driverId} {
+      allow get: if isSignedIn() && isValidId(driverId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(driverId)
+        && isValidDriver(incoming())
+        && incoming().id == driverId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(driverId)
+        && isValidDriver(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'phone', 'email', 'cdlNumber', 'cdlState',
+            'truckNumber', 'trailerNumber', 'assignedTruckNumber', 'assignedTrailerNumber',
+            'equipmentType', 'status', 'currentLocation', 'hOSRemainingHours',
+            'medicalCardExpiry', 'hireDate', 'avatarBg', 'pinCode', 'payModel',
+            'totalMilesDriven', 'lifetimeLoadsCount', 'lifetimeEarnings', 'endorsements',
+            'preferredLanes', 'driverNotes', 'vaultDocuments', 'settlements',
+            'emergencyContactName', 'emergencyContactPhone', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(driverId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /system_configs/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(configId)
+        && isValidSystemConfig(incoming())
+        && incoming().id == configId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(configId)
+        && isValidSystemConfig(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'dbaName', 'dotNumber', 'mcNumber', 'taxId',
+            'email', 'phone', 'address', 'city', 'state', 'zip', 'factoringCompanyName',
+            'factoringCompany', 'factoringRemitAddress', 'factoringBankName',
+            'factoringRoutingNumber', 'factoringAccountNumber', 'factoringNoticeOfAssignment',
+            'defaultPaymentTerms', 'defaultRatePerMileFloor', 'driverId', 'name', 'role',
+            'truckNumber', 'claimedAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(configId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

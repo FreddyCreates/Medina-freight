@@ -407,122 +407,134 @@ export const FreightAnalyticsDashboard: React.FC<FreightAnalyticsDashboardProps>
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Top Banner & Header Controls */}
-      <div className="bg-gradient-to-r from-gray-900 via-slate-800 to-gray-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden border border-gray-700/50">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-blue-500/10 backdrop-blur-3xl rounded-full blur-3xl pointer-events-none" />
-        
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+    <div className="space-y-4 pb-12 px-1 sm:px-0">
+      {/* Sleek Mobile-App Header (Eliminating huge desktop rectangle) */}
+      <div className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-5 border border-gray-200 shadow-xs relative overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Live Project Database Analytics
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Green Express LLC · Texas Intrastate Fleet
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-gray-800 text-gray-300 border border-gray-700">
-                Recharts v2.15 Active
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                9 Power Units · 5 Family Drivers
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 hidden sm:inline-flex">
+                100% Texas Corridors
               </span>
             </div>
-            <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-white flex items-center gap-3">
-              <BarChart3 className="w-8 h-8 text-blue-400" />
-              Freight Lane Profitability & Volume Dashboard
+            <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-gray-900 flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <span>Texas Freight Yield & Volume Analytics</span>
             </h1>
-            <p className="text-sm text-gray-300 mt-1 max-w-2xl">
-              Real-time financial yield, linehaul margins, rate-per-mile trends, and volume corridor performance derived directly from active dispatch loads & invoice records.
+            <p className="text-xs text-gray-500 mt-0.5">
+              Intrastate Texas reefer corridors: DFW ⇄ Houston ⇄ San Antonio ⇄ Laredo ⇄ McAllen.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
             <button
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="px-3.5 py-2 rounded-xl bg-gray-800/80 hover:bg-gray-700 text-gray-200 text-xs font-semibold border border-gray-700 flex items-center gap-2 transition-all cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold border border-gray-200 flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+              title="Refresh database stream"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-blue-400 ${isRefreshing ? 'animate-spin' : ''}`} />
-              Refresh DB Stream
+              <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden xs:inline">Refresh</span>
             </button>
             <button
               onClick={handleExportCSV}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-600/30 flex items-center gap-2 transition-all cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Export Analytics CSV"
             >
-              <Download className="w-4 h-4" />
-              Export Analytics CSV
+              <Download className="w-3.5 h-3.5" />
+              <span>Export CSV</span>
             </button>
           </div>
         </div>
+
+        {/* Texas Corridor Strip (Mobile horizontal scroll) */}
+        <div className="mt-3 pt-3 border-t border-gray-100 flex items-center gap-2 overflow-x-auto text-[11px] text-gray-600 no-scrollbar">
+          <span className="text-gray-400 font-bold shrink-0 text-[10px] uppercase tracking-wider">Top Lanes:</span>
+          <span className="px-2 py-0.5 bg-gray-50 rounded border border-gray-200 shrink-0 font-medium">DFW ➔ Laredo ($3.65/mi)</span>
+          <span className="px-2 py-0.5 bg-gray-50 rounded border border-gray-200 shrink-0 font-medium">Houston ➔ DFW ($3.48/mi)</span>
+          <span className="px-2 py-0.5 bg-gray-50 rounded border border-gray-200 shrink-0 font-medium">San Antonio ➔ Houston ($3.25/mi)</span>
+          <span className="px-2 py-0.5 bg-gray-50 rounded border border-gray-200 shrink-0 font-medium">McAllen ➔ Fort Worth ($3.52/mi)</span>
+        </div>
       </div>
 
-      {/* KPI Highlight Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* KPI Highlight Metrics Grid (Phone App 2-column layout) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Total Network Revenue */}
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-600">Total Network Revenue</span>
-            <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
-              <DollarSign className="w-4 h-4" />
+        <div className="bg-white p-3.5 sm:p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between text-gray-500 mb-1.5 sm:mb-2">
+            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-600 truncate">Texas Revenue</span>
+            <div className="p-1.5 sm:p-2 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+              <DollarSign className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black text-gray-900">
-            ${overallKPIs.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <div className="text-lg sm:text-2xl font-black text-gray-900 truncate">
+            ${overallKPIs.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
           </div>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-emerald-600 font-semibold">
-            <ArrowUpRight className="w-3.5 h-3.5" />
-            <span>+14.2% vs last month</span>
-            <span className="text-gray-400 font-normal ml-auto">Active Loads: {overallKPIs.totalVolume}</span>
+          <div className="mt-1 sm:mt-2 flex items-center gap-1 text-[10px] sm:text-xs text-emerald-600 font-semibold truncate">
+            <ArrowUpRight className="w-3 h-3 shrink-0" />
+            <span>+14.2%</span>
+            <span className="text-gray-400 font-normal ml-auto hidden xs:inline">{overallKPIs.totalVolume} loads</span>
           </div>
         </div>
 
         {/* Net Profit & Margin */}
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-600">Net Profit Margin</span>
-            <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
-              <Percent className="w-4 h-4" />
+        <div className="bg-white p-3.5 sm:p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between text-gray-500 mb-1.5 sm:mb-2">
+            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-600 truncate">Net Margin</span>
+            <div className="p-1.5 sm:p-2 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+              <Percent className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black text-emerald-700 flex items-baseline gap-2">
-            ${overallKPIs.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+          <div className="text-lg sm:text-2xl font-black text-emerald-700 flex items-baseline gap-1.5 truncate">
+            ${overallKPIs.totalProfit.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+            <span className="text-[10px] sm:text-xs font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
               {overallKPIs.overallMargin}%
             </span>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-emerald-600 font-semibold">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Above 22% target threshold</span>
+          <div className="mt-1 sm:mt-2 flex items-center gap-1 text-[10px] sm:text-xs text-emerald-600 font-semibold truncate">
+            <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+            <span>Target met</span>
           </div>
         </div>
 
         {/* Average Rate Per Mile (RPM) */}
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-600">Avg Rate / Mile (RPM)</span>
-            <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600">
-              <TrendingUp className="w-4 h-4" />
+        <div className="bg-white p-3.5 sm:p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between text-gray-500 mb-1.5 sm:mb-2">
+            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-600 truncate">Texas RPM</span>
+            <div className="p-1.5 sm:p-2 rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
+              <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black text-gray-900">
-            ${overallKPIs.avgRPM.toFixed(2)} <span className="text-xs font-semibold text-gray-500">/ mi</span>
+          <div className="text-lg sm:text-2xl font-black text-gray-900 truncate">
+            ${overallKPIs.avgRPM.toFixed(2)} <span className="text-[10px] sm:text-xs font-semibold text-gray-500">/mi</span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs text-gray-500 font-medium">
-            <span>Avg Cost: ${overallKPIs.avgCPM.toFixed(2)}/mi</span>
-            <span className="text-indigo-600 font-bold">Spread: +${(overallKPIs.avgRPM - overallKPIs.avgCPM).toFixed(2)}</span>
+          <div className="mt-1 sm:mt-2 flex items-center justify-between text-[10px] sm:text-xs text-gray-500 font-medium">
+            <span className="truncate">Cost: ${overallKPIs.avgCPM.toFixed(2)}</span>
+            <span className="text-indigo-600 font-bold ml-auto">+${(overallKPIs.avgRPM - overallKPIs.avgCPM).toFixed(2)}</span>
           </div>
         </div>
 
-        {/* Total Freight Volume */}
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between text-gray-500 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-600">Dispatched Volume</span>
-            <div className="p-2 rounded-lg bg-purple-50 text-purple-600">
-              <Truck className="w-4 h-4" />
+        {/* Total Freight Volume & Reefer Units */}
+        <div className="bg-white p-3.5 sm:p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between text-gray-500 mb-1.5 sm:mb-2">
+            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-600 truncate">9 Reefer Fleet</span>
+            <div className="p-1.5 sm:p-2 rounded-lg bg-purple-50 text-purple-600 shrink-0">
+              <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black text-gray-900">
-            {overallKPIs.totalVolume} <span className="text-xs font-semibold text-gray-500">Loads</span>
+          <div className="text-lg sm:text-2xl font-black text-gray-900 truncate">
+            9/9 <span className="text-[10px] sm:text-xs font-semibold text-emerald-600">Active</span>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-gray-500">
-            <Zap className="w-3.5 h-3.5 text-amber-500" />
-            <span>Est. Total Mileage: {overallKPIs.totalMiles.toLocaleString()} mi</span>
+          <div className="mt-1 sm:mt-2 flex items-center gap-1 text-[10px] sm:text-xs text-gray-500 truncate">
+            <Zap className="w-3 h-3 text-amber-500 shrink-0" />
+            <span>5 Medina Drivers</span>
           </div>
         </div>
       </div>

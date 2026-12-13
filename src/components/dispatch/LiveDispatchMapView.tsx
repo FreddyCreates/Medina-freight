@@ -23,7 +23,10 @@ import {
   Smartphone,
   Layers,
   Compass,
-  Maximize2
+  Maximize2,
+  Play,
+  Pause,
+  RotateCcw
 } from 'lucide-react';
 import { generateProjectSummaryPDF } from '../../services/pdfGenerator';
 import { 
@@ -63,7 +66,11 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
   });
   const [saveEldSuccess, setSaveEldSuccess] = useState(false);
 
-  // REAL PHONE GPS TRACKING STATE (Live Phone Stream)
+  // Route Simulation Playback State
+  const [isSimulatingRoute, setIsSimulatingRoute] = useState<boolean>(false);
+  const [simStep, setSimStep] = useState<number>(0);
+
+  // REAL PHONE GPS TRACKING STATE
   const [isPhoneGpsTrackingActive, setIsPhoneGpsTrackingActive] = useState<boolean>(false);
   const [phoneCoords, setPhoneCoords] = useState<{
     lat: number;
@@ -76,27 +83,26 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
     timestamp: string;
   } | null>(null);
   const [phoneBreadcrumbs, setPhoneBreadcrumbs] = useState<Array<[number, number]>>([]);
-  const [mapTileStyle, setMapTileStyle] = useState<'voyager' | 'dark' | 'osm'>('dark');
+  const [mapTileStyle, setMapTileStyle] = useState<'dark' | 'voyager' | 'satellite' | 'osm'>('dark');
 
   // Leaflet Map Refs
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const geofencesLayerRef = useRef<L.LayerGroup | null>(null);
   const phoneMarkerRef = useRef<L.CircleMarker | null>(null);
   const phoneAccuracyCircleRef = useRef<L.Circle | null>(null);
   const breadcrumbPolylineRef = useRef<L.Polyline | null>(null);
   const routePolylineRef = useRef<L.Polyline | null>(null);
   const watchPositionIdRef = useRef<number | null>(null);
 
-  // Load initial ELD config
   useEffect(() => {
     getELDStatus().then(res => {
       if (res && res.config) setEldConfig(res.config);
     });
   }, []);
 
-  // Subscribe to Live Server-Sent Events (SSE) ELD Stream
   useEffect(() => {
     const unsubscribe = subscribeToELDLiveStream((telemetry) => {
       setLiveTelemetryMap(prev => ({
@@ -130,7 +136,7 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
   // Initialize Leaflet Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
-    if (mapInstanceRef.current) return; // already initialized
+    if (mapInstanceRef.current) return;
 
     const initialLat = currentTelemetry?.lat || 32.7767;
     const initialLng = currentTelemetry?.lng || -96.7970;
@@ -142,12 +148,15 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
       attributionControl: false
     });
 
-    const getTileUrl = (style: 'voyager' | 'dark' | 'osm') => {
+    const getTileUrl = (style: 'dark' | 'voyager' | 'satellite' | 'osm') => {
       if (style === 'dark') {
         return 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
       }
       if (style === 'voyager') {
         return 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+      }
+      if (style === 'satellite') {
+        return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
       }
       return 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
     };
@@ -158,6 +167,7 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
     }).addTo(map);
 
     tileLayerRef.current = tileLayer;
+    geofencesLayerRef.current = L.layerGroup().addTo(map);
     markersLayerRef.current = L.layerGroup().addTo(map);
     mapInstanceRef.current = map;
 
@@ -176,12 +186,15 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
       mapInstanceRef.current.removeLayer(tileLayerRef.current);
     }
 
-    const getTileUrl = (style: 'voyager' | 'dark' | 'osm') => {
+    const getTileUrl = (style: 'dark' | 'voyager' | 'satellite' | 'osm') => {
       if (style === 'dark') {
         return 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
       }
       if (style === 'voyager') {
         return 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+      }
+      if (style === 'satellite') {
+        return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
       }
       return 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
     };
@@ -194,10 +207,62 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
     tileLayerRef.current = newTile;
   }, [mapTileStyle]);
 
-  // Update Truck Markers on Map
+  // Route Simulation Effect
   useEffect(() => {
-    if (!mapInstanceRef.current || !markersLayerRef.current) return;
+    let timer: any = null;
+    if (isSimulatingRoute && selectedProject) {
+      timer = setInterval(() => {
+        setSimStep(prev => (prev + 1) % 20);
+        // Perturb simulated location along highway corridor
+        const baseLat = selectedProject.telemetry.lat;
+        const baseLng = selectedProject.telemetry.lng;
+        const offset = Math.sin((simStep / 20) * Math.PI * 2) * 0.15;
+        const simSpeed = 55 + Math.round(Math.random() * 12);
+        const simTemp = -10.0 + (Math.sin(simStep) * 0.8);
+
+        setLiveTelemetryMap(prev => {
+          const existing = prev[selectedProject.truckId] || {
+            bearingDegrees: 180,
+            hosRemainingHours: 8.5,
+            engineStatus: 'Normal (J1939 Active)',
+            ignitionOn: true,
+            odometerMiles: 482190,
+            timestamp: new Date().toLocaleTimeString()
+          };
+          return {
+            ...prev,
+            [selectedProject.truckId]: {
+              ...existing,
+              truckId: selectedProject.truckId,
+              driverName: selectedProject.driverName,
+              lat: baseLat + offset,
+              lng: baseLng - offset * 0.8,
+              speedMph: simSpeed,
+              bearingDegrees: existing.bearingDegrees,
+              reeferTempF: Number(simTemp.toFixed(1)),
+              fuelLevelPct: Math.max(30, 95 - simStep * 2),
+              dwellMinutes: simSpeed > 5 ? 0 : 45,
+              geofenceState: simSpeed > 5 ? 'In-Transit Corridor' : 'Inside Yard',
+              hosRemainingHours: existing.hosRemainingHours,
+              engineStatus: existing.engineStatus,
+              ignitionOn: true,
+              odometerMiles: existing.odometerMiles + 1,
+              timestamp: new Date().toLocaleTimeString()
+            }
+          };
+        });
+      }, 1500);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [isSimulatingRoute, simStep, selectedProject]);
+
+  // Update Truck Markers & Geofences on Map
+  useEffect(() => {
+    if (!mapInstanceRef.current || !markersLayerRef.current || !geofencesLayerRef.current) return;
     markersLayerRef.current.clearLayers();
+    geofencesLayerRef.current.clearLayers();
 
     projects.forEach((proj) => {
       const telem = liveTelemetryMap[proj.truckId] || proj.telemetry;
@@ -205,31 +270,43 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
       const lat = telem?.lat || 32.54;
       const lng = telem?.lng || -97.34;
 
+      // Geofence Circle for origin/destination
+      if (isSelected) {
+        L.circle([lat, lng], {
+          radius: 1800,
+          color: '#3b82f6',
+          fillColor: '#3b82f6',
+          fillOpacity: 0.12,
+          weight: 1.5,
+          dashArray: '4, 4'
+        }).addTo(geofencesLayerRef.current!);
+      }
+
       const iconHtml = `
         <div style="position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer;">
           <div style="
-            width: ${isSelected ? '34px' : '26px'};
-            height: ${isSelected ? '34px' : '26px'};
+            width: ${isSelected ? '36px' : '28px'};
+            height: ${isSelected ? '36px' : '28px'};
             border-radius: 50%;
             background-color: ${isSelected ? '#2563eb' : '#0f172a'};
             border: 2px solid ${isSelected ? '#ffffff' : '#38bdf8'};
-            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            box-shadow: 0 4px 14px rgba(0,0,0,0.5);
             display: flex;
             align-items: center;
             justify-content: center;
             color: #ffffff;
-            font-size: 13px;
+            font-size: 14px;
           ">
             🚚
           </div>
           <div style="
             margin-top: 2px;
-            padding: 2px 5px;
+            padding: 2px 6px;
             border-radius: 4px;
-            background-color: rgba(15, 23, 42, 0.9);
+            background-color: rgba(15, 23, 42, 0.92);
             border: 1px solid #334155;
             color: #ffffff;
-            font-size: 9px;
+            font-size: 10px;
             font-family: monospace;
             font-weight: bold;
             white-space: nowrap;
@@ -242,8 +319,8 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
       const customIcon = L.divIcon({
         html: iconHtml,
         className: 'custom-truck-pin',
-        iconSize: [40, 48],
-        iconAnchor: [20, 24]
+        iconSize: [40, 50],
+        iconAnchor: [20, 25]
       });
 
       const marker = L.marker([lat, lng], { icon: customIcon }).addTo(markersLayerRef.current!);
@@ -276,7 +353,7 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
       const routeLine = L.polyline([origCoords, truckPos, destCoords], {
         color: '#3b82f6',
         weight: 4,
-        opacity: 0.8,
+        opacity: 0.85,
         dashArray: '6, 8'
       }).addTo(mapInstanceRef.current);
 
@@ -424,21 +501,21 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-slate-950 overflow-y-auto lg:overflow-hidden select-none font-sans">
+    <div className="flex-1 flex flex-col h-full bg-slate-950 overflow-y-auto lg:overflow-hidden select-none font-sans text-slate-100">
       {/* Top Bar */}
       <div className="px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-slate-800 bg-slate-900/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs px-2.5 py-0.5 rounded bg-blue-600/20 text-blue-400 font-mono font-bold border border-blue-500/30 flex items-center gap-1.5">
               <Radio className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
-              <span>LIVE TELEMATICS</span>
+              <span>LIVE SATELLITE & FLEET TELEMETRICS</span>
             </span>
             <h1 className="text-sm sm:text-base font-bold text-white tracking-tight">
-              Real Fleet Map & Driver GPS Tracking
+              Real GPS Corridor Mapping & Reefer Telemetrics
             </h1>
           </div>
           <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
-            Interactive Leaflet map with OpenStreetMap, Samsara/Motive telemetry stream, and device GPS tracking.
+            Leaflet vector maps with Satellite, Street, and Dark layers, Samsara ELD stream, and device GPS tracking.
           </p>
         </div>
 
@@ -449,22 +526,39 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
             <button
               onClick={() => setMapTileStyle('dark')}
               className={`px-2 py-1 rounded cursor-pointer font-bold ${mapTileStyle === 'dark' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
+              title="Dark Mode Vector Map"
             >
               Dark
             </button>
             <button
               onClick={() => setMapTileStyle('voyager')}
               className={`px-2 py-1 rounded cursor-pointer font-bold ${mapTileStyle === 'voyager' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
+              title="Street Voyager Map"
             >
               Street
             </button>
             <button
-              onClick={() => setMapTileStyle('osm')}
-              className={`px-2 py-1 rounded cursor-pointer font-bold ${mapTileStyle === 'osm' ? 'bg-slate-700 text-white' : 'text-slate-400'}`}
+              onClick={() => setMapTileStyle('satellite')}
+              className={`px-2 py-1 rounded cursor-pointer font-bold ${mapTileStyle === 'satellite' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}
+              title="Real Esri Satellite Imagery"
             >
-              OSM
+              Satellite
             </button>
           </div>
+
+          {/* Route Playback Simulator */}
+          <button
+            onClick={() => setIsSimulatingRoute(!isSimulatingRoute)}
+            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer border transition-all ${
+              isSimulatingRoute
+                ? 'bg-amber-600 text-white border-amber-400 animate-pulse'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+            }`}
+            title="Simulate truck movement along route"
+          >
+            {isSimulatingRoute ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            <span>{isSimulatingRoute ? 'Simulating' : 'Simulate'}</span>
+          </button>
 
           {/* REAL PHONE GPS TOGGLE */}
           <button
@@ -476,30 +570,29 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
             }`}
           >
             <Smartphone className="w-4 h-4" />
-            <span>{isPhoneGpsTrackingActive ? 'GPS ON' : 'Track Phone'}</span>
+            <span>{isPhoneGpsTrackingActive ? 'GPS Live' : 'Track Phone'}</span>
           </button>
 
           {/* ELD Settings Button */}
           <button
             onClick={() => setShowEldModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs font-medium cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs font-medium cursor-pointer"
           >
             <Settings className="w-3.5 h-3.5 text-slate-400" />
-            <span>ELD Config</span>
+            <span>ELD</span>
           </button>
         </div>
       </div>
 
       {/* Main Workspace Layout */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
-        {/* Left Column: Monitored In-Transit Loads Sidebar */}
+        {/* Left Column: Monitored Loads Sidebar */}
         <div className="w-full lg:w-4/12 border-b lg:border-b-0 lg:border-r border-slate-800 p-3 sm:p-4 overflow-y-auto space-y-3 bg-slate-950 shrink-0 max-h-[350px] lg:max-h-full">
           <div className="flex items-center justify-between text-xs text-slate-400 pb-1">
             <span className="font-semibold uppercase tracking-wider text-[10px]">Active Monitored Loads ({filteredProjects.length})</span>
             <span className="font-mono text-emerald-400 text-[10px]">Stream Active</span>
           </div>
 
-          {/* Search Field */}
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
@@ -511,13 +604,12 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
             />
           </div>
 
-          {/* Phone GPS Active Info Banner if enabled */}
           {isPhoneGpsTrackingActive && phoneCoords && (
             <div className="p-3 rounded-xl bg-blue-950/80 border border-blue-700 text-xs text-left space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-blue-300 uppercase flex items-center gap-1">
                   <Smartphone className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Device GPS Telemetry</span>
+                  <span>Device GPS Stream</span>
                 </span>
                 <span className="font-mono text-[10px] text-emerald-400 font-bold">±{phoneCoords.accuracy}m</span>
               </div>
@@ -581,17 +673,16 @@ export const LiveDispatchMapView: React.FC<LiveDispatchMapViewProps> = ({
           </div>
         </div>
 
-        {/* Right Column: Real Interactive Leaflet Map & Telemetry HUD */}
+        {/* Right Column: Real Leaflet Map & Telemetrics HUD */}
         {selectedProject && (
           <div className="w-full lg:w-8/12 p-3 sm:p-5 flex flex-col justify-between overflow-y-auto bg-slate-900/40 space-y-4">
-            {/* Real Leaflet Vector Map Canvas */}
+            {/* Real Interactive Leaflet Map Canvas */}
             <div className="w-full h-[320px] sm:h-[420px] lg:h-96 rounded-2xl bg-slate-950 border border-slate-800 relative overflow-hidden shadow-2xl flex flex-col shrink-0">
               <div 
                 ref={mapContainerRef} 
                 className="w-full h-full z-0 min-h-[300px]" 
               />
 
-              {/* Map Overlay Badges */}
               <div className="absolute top-3 left-3 z-10 flex gap-2">
                 <div className="px-2.5 py-1 bg-slate-900/90 backdrop-blur-xs border border-slate-700 rounded-xl text-[11px] text-white font-mono flex items-center gap-1.5 shadow-lg">
                   <Radio className="w-3 h-3 text-emerald-400 animate-pulse" />

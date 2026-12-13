@@ -220,9 +220,9 @@ const OpenAIDots: React.FC<{
         }
       `}</style>
 
-      {/* 3D Perspective Stage Container */}
+      {/* 3D Perspective Stage Container - Scaled 5% smaller all around */}
       <div 
-        className="relative z-10 flex flex-col items-center justify-center"
+        className="relative z-10 flex flex-col items-center justify-center scale-[0.95] origin-center"
         style={{ 
           perspective: '1000px',
           animation: 'grokbotHover 4.5s infinite ease-in-out'
@@ -611,17 +611,7 @@ export const GeminiOmniAdminHub: React.FC<GeminiOmniAdminHubProps> = ({
   onAddInvoice
 }) => {
   // Chat state
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    return [
-      {
-        id: 'msg-init-1',
-        sender: 'agent',
-        text: `Gemini Omni Fleet Commander Active.\n\nCarrier: GREEN EXPRESS LLC · DOT #: ${companyProfile.dotNumber}\n\nOur specialized Sub-Agents (Document Processor, Dispatcher, Billing Specialist, Google Docs Writer) are standing by. You can take a real-time photo of your paperwork or talk directly to me. I will coordinate with the relevant sub-agents to process everything instantly.`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        mode: 'general_tms'
-      }
-    ];
-  });
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const [inputMessage, setInputMessage] = useState('');
   const [selectedMode, setSelectedMode] = useState<'general_tms' | 'truck_diagnostic' | 'document_processing' | 'gmail_agent'>('general_tms');
@@ -722,10 +712,12 @@ export const GeminiOmniAdminHub: React.FC<GeminiOmniAdminHubProps> = ({
     setIsRightCollapsed(false);
   };
 
-  // Phone/Mobile Collapsible States
-  // By default, on mobile screens both should be collapsed appropriately
+  // Phone/Mobile & ChatGPT Interface States
   const [isLeftCollapsed, setIsLeftCollapsed] = useState(false);
-  const [isRightCollapsed, setIsRightCollapsed] = useState(true); // Right panel starts collapsed for phone ergonomics
+  const [isRightCollapsed, setIsRightCollapsed] = useState(true);
+  const [showMobileBotAvatar, setShowMobileBotAvatar] = useState(false);
+  const [showWorkspaceTools, setShowWorkspaceTools] = useState(false);
+  const [showModeDropdown, setShowModeDropdown] = useState(false);
 
   // Delegation loader states
   const [delegatingTo, setDelegatingTo] = useState<string | null>(null);
@@ -1361,6 +1353,28 @@ export const GeminiOmniAdminHub: React.FC<GeminiOmniAdminHubProps> = ({
   const generateIntelligentAssistantReply = (prompt: string): string => {
     const q = prompt.toLowerCase();
     
+    // Analytics & Financial Yield Query
+    if (/analytics|revenue|profit|yield|average|rpm|volume|metric|financial/i.test(q)) {
+      const totalRev = invoices.reduce((acc, curr) => acc + (curr.totalAmount || 0), 0);
+      const paidRev = invoices.filter(i => i.status === 'paid').reduce((acc, curr) => acc + (curr.totalAmount || 0), 0);
+      const pendingAR = invoices.filter(i => i.status === 'needs_review' || i.status === 'sent').reduce((acc, curr) => acc + (curr.totalAmount || 0), 0);
+      const avgRevPerLoad = projects.length > 0 ? (totalRev / Math.max(1, invoices.length)) : 3850;
+
+      return `### 📊 Live Freight Analytics & Yield Performance
+**Carrier:** GREEN EXPRESS LLC · USDOT #${companyProfile.dotNumber}
+
+* 💵 **Total Gross Revenue:** $${totalRev.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD
+* 🟢 **Collected Remittances (Paid):** $${paidRev.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD
+* ⏳ **Outstanding Accounts Receivable (AR):** $${pendingAR.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD
+* 🚚 **Active Load Volume:** ${projects.length} Dispatched Loads
+* 📈 **Average Yield per Load:** $${avgRevPerLoad.toLocaleString('en-US', { maximumFractionDigits: 2 })} USD
+
+**Top Dispatched Corridors & Yield:**
+${projects.slice(0, 4).map(p => `• **${p.originCity}, ${p.originState} ➔ ${p.destCity}, ${p.destState}:** $${(p.estimatedRevenue || 3850).toLocaleString()} USD (${p.driverName || 'Jesus Medina'})`).join('\n')}
+
+All analytics metrics update automatically as loads are completed and invoices are processed.`;
+    }
+
     // Invoices / Billing / Factoring
     if (/invoice|bill|factoring|aging|remittance|ar|payment|rate con/i.test(q)) {
       const pendingTotal = invoices.filter(i => i.status === 'needs_review' || i.status === 'sent').reduce((acc, curr) => acc + curr.totalAmount, 0);
@@ -1551,9 +1565,31 @@ How can I coordinate your next dispatch or process your freight documents?`;
             mode: selectedMode,
             tmsContext: {
               companyName: 'GREEN EXPRESS LLC',
-              dotNumber: companyProfile.dotNumber,
+              dotNumber: companyProfile.dotNumber || '3892104',
+              mcNumber: companyProfile.mcNumber || '142890',
               projectsCount: projects.length,
-              invoicesCount: invoices.length
+              invoicesCount: invoices.length,
+              totalGrossRevenue: invoices.reduce((acc, curr) => acc + (curr.totalAmount || 0), 0),
+              pendingARBalance: invoices.filter(i => i.status === 'needs_review' || i.status === 'sent').reduce((acc, curr) => acc + (curr.totalAmount || 0), 0),
+              activeLoadsSummary: projects.map(p => ({
+                loadNumber: p.loadNumber,
+                route: `${p.originCity}, ${p.originState} -> ${p.destCity}, ${p.destState}`,
+                rate: p.estimatedRevenue || 3850,
+                driver: p.driverName || 'Jesus Medina',
+                status: p.status
+              })),
+              invoicesSummary: invoices.map(inv => ({
+                invoiceNumber: inv.invoiceNumber,
+                customer: inv.customerName,
+                amount: inv.totalAmount,
+                status: inv.status
+              })),
+              driversSummary: drivers.map(d => ({
+                name: d.name,
+                truckNumber: d.assignedTruckNumber || d.truckNumber,
+                status: d.status,
+                location: d.currentLocation || 'In Transit'
+              }))
             }
           })
         });
@@ -1783,7 +1819,7 @@ How can I coordinate your next dispatch or process your freight documents?`;
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-5.5rem)] bg-[#F5F5F7] text-[#1C1C1E] rounded-2xl border border-[#E5E5EA] overflow-hidden relative font-sans shadow-xs">
+    <div className="flex flex-col h-full w-full bg-[#F9F9FB] dark:bg-gray-950 text-[#1C1C1E] overflow-hidden relative font-sans">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="absolute top-14 right-6 z-50 bg-[#1C1C1E] text-white px-3.5 py-1.5 rounded-lg text-xs shadow-md animate-fade-in font-medium">
@@ -1804,337 +1840,321 @@ How can I coordinate your next dispatch or process your freight documents?`;
         </div>
       )}
 
-      {/* TOP HEADER BAR (macOS Strict Neutral System Styling) */}
-      <div className="bg-white border-b border-[#E5E5EA] px-5 py-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#E5E5EA] border border-[#C7C7CC]/70 flex items-center justify-center text-[#1C1C1E]">
-            <Bot className="w-4 h-4" />
-          </div>
-          <div className="text-left">
-            <h1 className="text-xs font-semibold text-[#1C1C1E] flex items-center gap-2 tracking-tight">
-              Gemini Omni Workspace Commander
-              <span className="text-[10px] text-[#8E8E93] font-mono font-medium flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#1C1C1E]"></span>
-                ONLINE
-              </span>
-            </h1>
-            <p className="text-[11px] text-[#8E8E93]">
-              GREEN EXPRESS LLC · Autonomous Dispatch Operations Desk
-            </p>
-          </div>
-        </div>
-
-        {/* MOBILE CONTROL TOGGLES (macOS Segmented Toggles) */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            onClick={() => setIsLeftCollapsed(!isLeftCollapsed)}
-            className={`px-2.5 py-1 rounded-[8px] border text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all ${
-              !isLeftCollapsed 
-                ? 'bg-[#E5E5EA] text-[#1C1C1E] border-[#C7C7CC]' 
-                : 'bg-white text-[#1C1C1E] border-[#E5E5EA] hover:bg-[#F5F5F7]'
-            }`}
-          >
-            <span>Chat Panel</span>
-          </button>
-
-          <button
-            onClick={() => setIsRightCollapsed(!isRightCollapsed)}
-            className={`px-2.5 py-1 rounded-[8px] border text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all ${
-              !isRightCollapsed 
-                ? 'bg-[#1C1C1E] text-white border-[#1C1C1E]' 
-                : 'bg-white text-[#1C1C1E] border-[#E5E5EA] hover:bg-[#F5F5F7]'
-            }`}
-            title="Toggle Sub-Agent Workspace Panel"
-          >
-            <Layers3 className="w-3.5 h-3.5" />
-            <span>Workspace ({subAgents.length})</span>
-          </button>
-
-          {/* Audio volume toggler */}
-          <button
-            onClick={() => setIsAudioMuted(!isAudioMuted)}
-            className={`p-1.5 rounded-[8px] border text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
-              isAudioMuted 
-                ? 'bg-white text-[#8E8E93] border-[#E5E5EA] hover:bg-[#F5F5F7]' 
-                : 'bg-[#E5E5EA] border-[#C7C7CC] text-[#1C1C1E]'
-            }`}
-          >
-            {isAudioMuted ? <VolumeX className="w-3.5 h-3.5 text-[#8E8E93]" /> : <Volume2 className="w-3.5 h-3.5 text-[#1C1C1E]" />}
-          </button>
-
-          <button
-            onClick={() => setShowMcpPanel(!showMcpPanel)}
-            className={`px-2.5 py-1 border rounded-[8px] text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
-              showMcpPanel 
-                ? 'bg-[#E5E5EA] border-[#C7C7CC] text-[#1C1C1E]' 
-                : 'bg-white hover:bg-[#F5F5F7] text-[#1C1C1E] border-[#E5E5EA]'
-            }`}
-          >
-            <Cpu className="w-3.5 h-3.5 text-[#1C1C1E]" />
-            <span className="hidden md:inline">MCP</span>
-          </button>
-
-          {/* Animation Settings Quick Access Button */}
+      {/* TOP CHATGPT-STYLE HEADER BAR */}
+      <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between shrink-0 sticky top-0 z-20">
+        {/* Model Selector Pill */}
+        <div className="relative">
           <button
             type="button"
-            onClick={() => setIsAnimationSettingsOpen(true)}
-            className="px-2.5 py-1 border rounded-[8px] text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs bg-white hover:bg-[#F5F5F7] text-[#1C1C1E] border-[#E5E5EA]"
-            title="Configure AI Bot Presence Animations"
+            onClick={() => setShowModeDropdown(!showModeDropdown)}
+            className="px-3 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Palette className="w-3.5 h-3.5 text-[#1C1C1E]" />
-            <span className="hidden sm:inline">Bot Animations</span>
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Gemini 2.5 Flash</span>
+            <span className="text-[10px] text-gray-400">▾</span>
+          </button>
+
+          {showModeDropdown && (
+            <div className="absolute top-10 left-0 z-40 w-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-xl p-2 space-y-1 animate-in fade-in zoom-in-95">
+              {[
+                { id: 'general_tms', name: 'Gemini Omni Fleet Commander', desc: 'Master TMS & Autonomous Dispatch' },
+                { id: 'document_processing', name: 'Document Vision OCR', desc: 'Instant RateCon & BOL extraction' },
+                { id: 'truck_diagnostic', name: 'Heavy Truck Diagnostics', desc: 'SPN/FMI diesel & reefer evaluation' },
+                { id: 'gmail_agent', name: 'Gmail Dispatch Assistant', desc: 'Triage broker email tenders' },
+              ].map(m => (
+                <button
+                  key={m.id}
+                  onClick={() => {
+                    setSelectedMode(m.id as any);
+                    setShowModeDropdown(false);
+                    showToast(`Switched mode: ${m.name}`);
+                  }}
+                  className={`w-full text-left p-2 rounded-xl text-xs transition-colors cursor-pointer ${
+                    selectedMode === m.id ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-bold' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200'
+                  }`}
+                >
+                  <div className="font-bold">{m.name}</div>
+                  <div className="text-[10px] text-gray-500">{m.desc}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Top Header Actions */}
+        <div className="flex items-center gap-2">
+          {/* New Chat Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setMessages([]);
+              showToast('Started New Chat');
+            }}
+            className="px-2.5 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+            title="New Chat Session"
+          >
+            <Plus className="w-3.5 h-3.5 text-gray-600 dark:text-gray-400" />
+            <span className="hidden sm:inline">New Chat</span>
+          </button>
+
+          {/* Toggle Specialized Sub-Agent Workspace Desk */}
+          <button
+            type="button"
+            onClick={() => setIsRightCollapsed(!isRightCollapsed)}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
+              !isRightCollapsed
+                ? 'bg-gray-900 text-white border-gray-900 dark:bg-emerald-600 dark:border-emerald-600'
+                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            <Cpu className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Workspace Tools</span>
+          </button>
+
+          {/* Audio Mute Toggler */}
+          <button
+            type="button"
+            onClick={() => setIsAudioMuted(!isAudioMuted)}
+            className="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300 transition-colors cursor-pointer"
+            title={isAudioMuted ? "Unmute Voice" : "Mute Voice"}
+          >
+            {isAudioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-emerald-600" />}
           </button>
         </div>
       </div>
 
-      {/* MOBILE SEGMENTED CONTROL TAB SELECTOR (macOS Track Standard) */}
-      <div className="lg:hidden bg-[#E5E5EA] p-1 border-b border-[#C7C7CC]/60 flex shrink-0">
-        <div className="flex-1 bg-[#D1D1D6]/70 p-0.5 rounded-[9px] flex gap-1">
-          <button
-            onClick={() => {
-              setIsLeftCollapsed(false);
-              setIsRightCollapsed(true);
-            }}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-[7px] transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              !isLeftCollapsed && isRightCollapsed 
-                ? 'bg-white text-[#1C1C1E] shadow-2xs' 
-                : 'text-[#8E8E93] hover:text-[#1C1C1E]'
-            }`}
-          >
-            <span>Chat Feed</span>
-          </button>
-          <button
-            onClick={() => {
-              setIsLeftCollapsed(true);
-              setIsRightCollapsed(false);
-            }}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-[7px] transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              isLeftCollapsed && !isRightCollapsed 
-                ? 'bg-white text-[#1C1C1E] shadow-2xs' 
-                : 'text-[#8E8E93] hover:text-[#1C1C1E]'
-            }`}
-          >
-            <span>Workspace Desk</span>
-          </button>
-        </div>
-      </div>
-
-      {/* SPLIT WORKSPACE: PHONE/MOBILE COLLAPSIBLE DESIGN */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      {/* CHATGPT MAIN CONTAINER */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative bg-[#F9F9FB] dark:bg-gray-950">
         
-        {/* LEFT COLUMN: CHAT FEED (iMessage Specification & High-Contrast Neutral Styling) */}
-        {!isLeftCollapsed && (
-          <div className="flex-1 min-w-0 flex flex-col bg-white min-h-[350px] lg:min-h-0 relative h-full overflow-hidden border-r border-[#E5E5EA]/60">
-            <OpenAIDots 
-              state={isProcessingDoc || isProcessing ? 'thinking' : aiDotState} 
-              theme={animationTheme}
-              onSelectTheme={handleSelectAnimationTheme}
-              onForceState={setAiDotState}
-              onOpenSettings={() => setIsAnimationSettingsOpen(true)}
-            />
+        {/* CHATFEED COLUMN */}
+        <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+          
+          {/* CHAT MESSAGES OR CHATGPT HERO LANDING SCREEN */}
+          <div className={`flex-1 overflow-y-auto p-2.5 sm:p-4 ${messages.length === 0 ? 'flex flex-col justify-center my-auto' : 'space-y-3'}`}>
+            
+            {/* HERO LANDING STATE (Shows when 0 messages exist) */}
+            {messages.length === 0 ? (
+              <div className="max-w-xl w-full mx-auto py-1 sm:py-3 px-2.5 flex flex-col items-center text-center space-y-2 sm:space-y-3 animate-in fade-in zoom-in-95 duration-200">
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 text-white flex items-center justify-center shadow-md ring-2 ring-emerald-500/10 shrink-0">
+                  <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-white animate-pulse" />
+                </div>
 
-            {/* Chat messages list (iMessage Layout & Specifications) */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-white">
-              {messages.map((msg) => {
-                const isUser = msg.sender === 'user';
-                return (
-                  <div key={msg.id} className="space-y-1.5 chat-bubble-animate">
-                    <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-0.5`}>
-                      {/* Quiet Unboxed Metadata: Sender & Timestamp */}
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#8E8E93] font-medium font-sans px-2 mb-0.5">
-                        <span>{isUser ? 'You (Dispatcher)' : 'Gemini Omni Commander'}</span>
-                        <span className="text-[#C7C7CC]">·</span>
-                        <span className="font-mono text-[10px]">{msg.timestamp}</span>
+                <div className="space-y-0.5">
+                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+                    How can Green Express LLC assist your fleet today?
+                  </h2>
+                  <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
+                    Ask about dispatches, carrier invoices, Medina driver roster, or engine diagnostics.
+                  </p>
+                </div>
+
+                {/* 4 ChatGPT Prompt Cards - 2x2 Grid for Mobile */}
+                <div className="grid grid-cols-2 gap-2 w-full text-left pt-0.5">
+                  {[
+                    {
+                      title: '🚚 Track Dispatches',
+                      desc: 'Active loads & corridors',
+                      prompt: 'Status of active loads and corridor assignments'
+                    },
+                    {
+                      title: '💳 Accounts Receivable',
+                      desc: 'Unpaid invoices & factoring',
+                      prompt: 'Show current unpaid invoices and accounts receivable'
+                    },
+                    {
+                      title: '👤 Driver Roster',
+                      desc: 'CDL status & HOS hours',
+                      prompt: 'Check fleet drivers status and equipment'
+                    },
+                    {
+                      title: '🔧 Diagnostics',
+                      desc: 'J1939 fault codes',
+                      prompt: 'Diagnose J1939 fault code SPN 3251 FMI 0 DPF differential pressure'
+                    }
+                  ].map((card, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setInputMessage(card.prompt);
+                        handleProcessInstruction(card.prompt, null);
+                        setMessages(prev => [
+                          ...prev,
+                          {
+                            id: `msg-${Date.now()}`,
+                            sender: 'user',
+                            text: card.prompt,
+                            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                          }
+                        ]);
+                        setInputMessage('');
+                      }}
+                      className="p-2 sm:p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800 hover:border-emerald-500/80 hover:shadow-2xs transition-all cursor-pointer group space-y-0.5 min-w-0"
+                    >
+                      <div className="text-xs font-bold text-gray-900 dark:text-gray-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
+                        {card.title}
                       </div>
+                      <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                        {card.desc}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              /* ACTIVE MESSAGES STREAM */
+              <div className="max-w-4xl sm:max-w-5xl w-full mx-auto space-y-3.5">
+                {messages.map((msg, idx) => {
+                  const isUser = msg.sender === 'user';
+                  const isLatestAgentMessage = !isUser && idx === messages.map(m => m.sender).lastIndexOf('agent');
+
+                  return (
+                    <div key={msg.id} className="space-y-1 animate-in fade-in duration-200">
                       
-                      {/* iMessage Bubble Specification:
-                          Incoming (Agent): #E5E5EA, #000000 text (13.5:1 ratio), rounded-[18px] rounded-bl-[4px], px-3.5 py-2
-                          Outgoing (User):  #1C1C1E, #FFFFFF text (16:1 ratio), rounded-[18px] rounded-br-[4px], px-3.5 py-2
-                      */}
-                      <div className={`relative px-3.5 py-2 max-w-[78%] sm:max-w-[72%] text-[13px] leading-[1.38] font-sans tracking-[-0.01em] transition-all select-text text-left ${
-                        isUser
-                          ? 'bg-[#1C1C1E] text-white rounded-[18px] rounded-br-[4px] border border-[#1C1C1E] font-normal shadow-2xs'
-                          : 'bg-[#E5E5EA] text-[#000000] rounded-[18px] rounded-bl-[4px] border border-[#C7C7CC]/40 font-normal shadow-3xs'
-                      }`}>
-                        {msg.image && (
-                          <img 
-                            src={msg.image} 
-                            alt="Upload snapshot" 
-                            className="max-h-52 w-full object-cover rounded-[14px] mb-2 border border-[#C7C7CC]/50 shadow-2xs" 
-                          />
+                      {/* Sender Header */}
+                      <div className={`flex items-center gap-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400 ${isUser ? 'justify-end' : 'justify-start'}`}>
+                        {!isUser && (
+                          <div className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 text-[9px]">
+                            <Sparkles className="w-2.5 h-2.5" />
+                          </div>
                         )}
-                        <div className="whitespace-pre-wrap select-text">{msg.text}</div>
+                        <span>{isUser ? 'You' : 'Gemini Omni Commander'}</span>
+                        <span className="text-gray-300 dark:text-gray-700">·</span>
+                        <span className="font-mono text-[9px] text-gray-400">{msg.timestamp}</span>
                       </div>
-                    </div>
 
-                    {/* DYNAMIC DELEGATOR BAR (Directly below agent response to allow prompt delegation) */}
-                    {!isUser && (
-                      <div className="pt-1 pb-1 px-2 flex flex-col space-y-1 max-w-[78%] sm:max-w-[72%] text-left">
-                        <span className="text-[10px] font-medium text-[#8E8E93] uppercase tracking-wider block font-mono">
-                          Delegate to specialized sub-agent:
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {subAgents.map((sa) => (
-                            <button
-                              key={sa.id}
-                              onClick={() => handleDelegateTaskToAgent(sa.id)}
-                              className="px-2.5 py-1 bg-[#E5E5EA] hover:bg-[#D1D1D6] active:bg-[#C7C7CC] text-[#1C1C1E] border border-[#C7C7CC]/70 rounded-[12px] text-[11px] font-medium cursor-pointer transition-colors shadow-2xs flex items-center gap-1.5"
-                            >
-                              <span>{sa.category === 'vision' ? '📋' : sa.category === 'dispatcher' ? '🚚' : sa.category === 'billing' ? '💳' : '✍️'}</span>
-                              <span>{sa.name}</span>
-                            </button>
-                          ))}
+                      {/* Message Bubble Card */}
+                      <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+                        <div className={`text-xs sm:text-sm leading-snug ${
+                          isUser
+                            ? 'bg-gray-900 dark:bg-emerald-600 text-white rounded-2xl rounded-tr-xs px-3.5 py-2.5 max-w-[88%] sm:max-w-[80%] shadow-xs'
+                            : 'bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800 text-gray-900 dark:text-gray-100 rounded-2xl p-3 sm:p-4 max-w-[95%] sm:max-w-[88%] shadow-xs space-y-2'
+                        }`}>
+                          {msg.image && (
+                            <img 
+                              src={msg.image} 
+                              alt="Uploaded Paperwork" 
+                              className="max-h-60 w-full object-cover rounded-xl mb-3 border border-gray-200 dark:border-gray-800" 
+                            />
+                          )}
+                          <div className="whitespace-pre-wrap select-text">{msg.text}</div>
+
+                          {/* Assistant Response Actions */}
+                          {!isUser && (
+                            <div className="pt-2 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-500">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(msg.text);
+                                    showToast('Copied message to clipboard');
+                                  }}
+                                  className="p-1 hover:text-gray-900 dark:hover:text-gray-100 rounded cursor-pointer transition-colors"
+                                  title="Copy text"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => speakText(msg.text)}
+                                  className="p-1 hover:text-gray-900 dark:hover:text-gray-100 rounded cursor-pointer transition-colors"
+                                  title="Read aloud"
+                                >
+                                  <Volume2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              {/* Delegate Sub-agent Chips on Latest Response */}
+                              {isLatestAgentMessage && (
+                                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                                  <span className="text-[10px] text-gray-400 font-mono">Delegate:</span>
+                                  {subAgents.map((sa) => (
+                                    <button
+                                      key={sa.id}
+                                      onClick={() => handleDelegateTaskToAgent(sa.id)}
+                                      className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 text-gray-800 dark:text-gray-200 rounded-md text-[10px] font-semibold transition-colors cursor-pointer shrink-0"
+                                    >
+                                      {sa.name.split(' ')[0]}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
                         </div>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-              <div ref={messagesEndRef} />
-            </div>
 
-            {/* Message Input bar (macOS Messages Input Specification) */}
-            <div className="p-3 border-t border-[#E5E5EA] bg-[#F5F5F7] shrink-0 space-y-2">
-              {/* Quick Prompt Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 custom-scrollbar text-[11px] select-none">
-                {[
-                  { label: '🚚 Active Loads', prompt: 'Status of active loads and corridor assignments' },
-                  { label: '💳 Billing Status', prompt: 'Show current unpaid invoices and accounts receivable' },
-                  { label: '👤 Driver Roster', prompt: 'Check fleet drivers status and equipment' },
-                  { label: '🔧 Engine Diagnostic', prompt: 'Diagnose J1939 fault code SPN 3251 FMI 0 DPF differential pressure' },
-                  { label: '📁 Docs Explorer', prompt: 'How do I download Bill of Lading and Invoice PDFs?' },
-                ].map((chip, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      setInputMessage(chip.prompt);
-                      handleProcessInstruction(chip.prompt, null);
-                      setMessages(prev => [
-                        ...prev,
-                        {
-                          id: `msg-${Date.now()}`,
-                          sender: 'user',
-                          text: chip.prompt,
-                          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                        }
-                      ]);
-                      setInputMessage('');
-                    }}
-                    className="px-2.5 py-1 bg-white hover:bg-[#E5E5EA] active:bg-[#D1D1D6] border border-[#C7C7CC] rounded-full text-[#1C1C1E] whitespace-nowrap cursor-pointer transition-colors shadow-2xs font-medium"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
+                    </div>
+                  );
+                })}
+                <div ref={messagesEndRef} />
               </div>
+            )}
 
-              {/* Hidden File and Camera Inputs */}
-              <input 
-                ref={fileInputRef}
-                type="file" 
-                accept="image/*,application/pdf" 
-                onChange={handleFileUpload}
-                className="hidden"
-              />
-              <input 
-                ref={cameraInputRef}
-                type="file" 
-                accept="image/*" 
-                capture="environment" 
-                onChange={handleFileUpload}
-                className="hidden"
-              />
+          </div>
 
-              {/* Floating Camera Viewfinder PIP when webcam is active */}
-              {isCameraActive && (
-                <div className="mb-2.5 rounded-2xl overflow-hidden border border-[#C7C7CC] bg-black shadow-xl max-w-sm mx-auto relative animate-in fade-in">
-                  <video ref={videoRef} className="w-full aspect-video object-cover" playsInline autoPlay muted />
-                  <div className="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-2">
-                    <button 
-                      type="button" 
-                      onClick={capturePhoto}
-                      className="px-3.5 py-1.5 bg-[#1C1C1E] text-white text-xs font-semibold rounded-full shadow-md flex items-center gap-1.5 hover:bg-black cursor-pointer"
-                    >
-                      <Camera className="w-3.5 h-3.5 text-white" />
-                      Snap Snapshot
-                    </button>
-                    <button 
-                      type="button" 
-                      onClick={stopCamera}
-                      className="px-3 py-1.5 bg-white/90 text-slate-800 text-xs font-medium rounded-full hover:bg-white shadow-md cursor-pointer"
-                    >
-                      Close Camera
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Attached Document / Photo Badge */}
+          {/* FLOATING CHATGPT INPUT DOCK AT BOTTOM */}
+          <div className="p-2 sm:p-3 bg-gradient-to-t from-[#F9F9FB] via-[#F9F9FB] to-transparent dark:from-gray-950 dark:via-gray-950 shrink-0 sticky bottom-0 z-20">
+            <div className="max-w-4xl sm:max-w-5xl w-full mx-auto space-y-1.5">
+              
+              {/* Attached File Preview Badge */}
               {documentFile && (
-                <div className="mb-2 p-2 px-3 bg-[#E5E5EA] border border-[#C7C7CC] rounded-xl flex items-center justify-between text-xs animate-in fade-in">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-4 h-4 text-[#1C1C1E] shrink-0" />
-                    <span className="font-semibold text-[#1C1C1E] truncate max-w-[180px] sm:max-w-xs">{documentFileName}</span>
-                    <span className="text-[10px] text-slate-500 uppercase font-mono">{documentFileType.split('/')[1] || 'DOC'}</span>
+                <div className="p-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl flex items-center justify-between text-xs shadow-xs animate-in fade-in">
+                  <div className="flex items-center gap-2 truncate">
+                    <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="font-bold text-gray-900 dark:text-gray-100 truncate max-w-[200px] sm:max-w-sm">{documentFileName}</span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => processImageImmediately(documentFile, documentFileName, documentFileType)}
                       disabled={isProcessingDoc}
-                      className="px-2.5 py-1 bg-[#1C1C1E] hover:bg-black text-white rounded-md text-[11px] font-medium flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                      className="px-3 py-1 bg-emerald-600 text-white font-bold rounded-xl text-xs flex items-center gap-1 cursor-pointer disabled:opacity-40"
                     >
-                      {isProcessingDoc ? (
-                        <>
-                          <RefreshCw className="w-3 h-3 animate-spin" />
-                          <span>Parsing...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-3 h-3 text-emerald-400" />
-                          <span>Run OCR</span>
-                        </>
-                      )}
+                      {isProcessingDoc ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                      <span>Run OCR</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setDocumentFile(null); setDocumentFileName(''); setParsedDocResult(null); }}
-                      className="p-1 text-slate-500 hover:text-black cursor-pointer"
+                      onClick={() => { setDocumentFile(null); setDocumentFileName(''); }}
+                      className="p-1 text-gray-400 hover:text-gray-700 cursor-pointer"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
               )}
 
-              <form onSubmit={handleSendMessage} className="relative flex items-center gap-2">
-                {/* Unified Attachment (+) Dropdown Menu */}
+              {/* Input Dock Card */}
+              <div className="bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800 rounded-3xl p-2 shadow-lg flex items-center gap-2 relative">
+                
+                {/* Attachment (+) Menu Button */}
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setIsAttachMenuOpen(!isAttachMenuOpen)}
-                    className="p-2 rounded-full border border-[#C7C7CC] bg-white text-[#1C1C1E] hover:bg-[#E5E5EA] shadow-2xs transition-all cursor-pointer"
-                    title="Attach File, Photo, or Stream Webcam"
+                    className="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                    title="Attach File, Photo, or Camera Stream"
                   >
-                    <Plus className={`w-3.5 h-3.5 transition-transform ${isAttachMenuOpen ? 'rotate-45' : ''}`} />
+                    <Plus className={`w-4 h-4 transition-transform ${isAttachMenuOpen ? 'rotate-45' : ''}`} />
                   </button>
 
+                  {/* Attachment Dropdown */}
                   {isAttachMenuOpen && (
-                    <div className="absolute bottom-12 left-0 z-30 w-60 bg-white border border-[#C7C7CC] rounded-2xl shadow-xl p-1.5 space-y-0.5 animate-in fade-in zoom-in-95">
+                    <div className="absolute bottom-12 left-0 z-50 w-60 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl p-2 space-y-1 animate-in fade-in zoom-in-95">
                       <button
                         type="button"
                         onClick={() => {
                           setIsAttachMenuOpen(false);
                           fileInputRef.current?.click();
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#1C1C1E] hover:bg-[#F5F5F7] rounded-xl transition-colors text-left cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors text-left cursor-pointer"
                       >
-                        <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
-                          <FileText className="w-3.5 h-3.5" />
-                        </div>
+                        <FileText className="w-4 h-4 text-blue-600" />
                         <div>
-                          <span className="block font-semibold">Choose File</span>
-                          <span className="text-[10px] text-[#8E8E93] block">PDF, BOL, Rate Confirmation</span>
+                          <span className="block font-bold">Choose File</span>
+                          <span className="text-[10px] text-gray-400 block">PDF, BOL, Rate Confirmation</span>
                         </div>
                       </button>
 
@@ -2144,14 +2164,12 @@ How can I coordinate your next dispatch or process your freight documents?`;
                           setIsAttachMenuOpen(false);
                           cameraInputRef.current?.click();
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#1C1C1E] hover:bg-[#F5F5F7] rounded-xl transition-colors text-left cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors text-left cursor-pointer"
                       >
-                        <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
-                          <Smartphone className="w-3.5 h-3.5" />
-                        </div>
+                        <Smartphone className="w-4 h-4 text-emerald-600" />
                         <div>
-                          <span className="block font-semibold">Native Camera</span>
-                          <span className="text-[10px] text-[#8E8E93] block">Snap with Phone Camera</span>
+                          <span className="block font-bold">Native Phone Camera</span>
+                          <span className="text-[10px] text-gray-400 block">Snap paperwork instantly</span>
                         </div>
                       </button>
 
@@ -2161,71 +2179,58 @@ How can I coordinate your next dispatch or process your freight documents?`;
                           setIsAttachMenuOpen(false);
                           startCamera();
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#1C1C1E] hover:bg-[#F5F5F7] rounded-xl transition-colors text-left cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors text-left cursor-pointer"
                       >
-                        <div className="p-1.5 rounded-lg bg-purple-50 text-purple-600">
-                          <Video className="w-3.5 h-3.5" />
-                        </div>
+                        <Video className="w-4 h-4 text-purple-600" />
                         <div>
-                          <span className="block font-semibold">Browser Webcam</span>
-                          <span className="text-[10px] text-[#8E8E93] block">Desktop camera stream</span>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsAttachMenuOpen(false);
-                          toggleVoiceInput();
-                        }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#1C1C1E] hover:bg-[#F5F5F7] rounded-xl transition-colors text-left cursor-pointer"
-                      >
-                        <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
-                          <Mic className="w-3.5 h-3.5" />
-                        </div>
-                        <div>
-                          <span className="block font-semibold">Voice Dictation</span>
-                          <span className="text-[10px] text-[#8E8E93] block">Speak dispatch instruction</span>
+                          <span className="block font-bold">Browser Webcam Stream</span>
+                          <span className="text-[10px] text-gray-400 block">Live video stream</span>
                         </div>
                       </button>
                     </div>
                   )}
                 </div>
 
+                {/* Voice Input Button */}
                 <button
                   type="button"
                   onClick={toggleVoiceInput}
-                  className={`p-2 rounded-full border transition-all shrink-0 cursor-pointer shadow-2xs ${
-                    isVoiceListening 
-                      ? 'bg-[#1C1C1E] border-[#1C1C1E] text-white animate-pulse' 
-                      : 'bg-white border-[#C7C7CC] text-[#1C1C1E] hover:bg-[#E5E5EA]'
+                  className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                    isVoiceListening ? 'bg-rose-600 text-white animate-pulse' : 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
                   }`}
-                  title={isVoiceListening ? 'Listening...' : 'Voice Input'}
+                  title={isVoiceListening ? 'Listening...' : 'Voice Dictation'}
                 >
-                  {isVoiceListening ? <Mic className="w-3.5 h-3.5 text-white" /> : <MicOff className="w-3.5 h-3.5 text-[#8E8E93]" />}
+                  <Mic className="w-4 h-4" />
                 </button>
 
-                <input
-                  type="text"
-                  placeholder={isVoiceListening ? 'Listening to speech feed...' : 'Ask dispatcher, billing, or tap + to attach...'}
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  disabled={isVoiceListening}
-                  className="flex-1 bg-white border border-[#C7C7CC] rounded-[18px] px-3.5 py-2 text-[13px] text-[#1C1C1E] placeholder-[#8E8E93] focus:outline-none focus:border-[#1C1C1E] shadow-2xs transition-all"
-                />
+                {/* Form Input Text Area */}
+                <form onSubmit={handleSendMessage} className="flex-1 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    placeholder={isVoiceListening ? 'Listening to voice...' : 'Message Gemini AI...'}
+                    disabled={isVoiceListening}
+                    className="w-full bg-transparent px-2 py-1.5 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none"
+                  />
 
-                <button
-                  type="submit"
-                  disabled={!inputMessage.trim() && !documentFile}
-                  className="p-2 bg-[#1C1C1E] hover:bg-black text-white rounded-full transition-all disabled:opacity-30 shrink-0 cursor-pointer shadow-xs"
-                  title="Send Message"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                </button>
-              </form>
+                  <button
+                    type="submit"
+                    disabled={!inputMessage.trim() && !documentFile}
+                    className="w-9 h-9 rounded-full bg-gray-900 hover:bg-black dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-30 transition-all shadow-xs"
+                    title="Send Message"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </form>
+
+              </div>
             </div>
           </div>
-        )}
+
+        </div>
+
+
 
         {/* RIGHT COLUMN: REAL COOPERATIVE WORKSPACE (Compact Side-Drawer Specification) */}
         {!isRightCollapsed && (
@@ -2252,12 +2257,12 @@ How can I coordinate your next dispatch or process your freight documents?`;
 
               {/* macOS Segmented Tabs Bar */}
               <div className="flex flex-col space-y-2">
-                <div className="flex flex-wrap gap-1 bg-[#E5E5EA] p-1 rounded-xl border border-[#C7C7CC]/50">
+                <div className="flex items-center gap-1 bg-[#E5E5EA] p-1 rounded-xl border border-[#C7C7CC]/50 overflow-x-auto no-scrollbar">
                   {subAgents.map((sa) => (
                     <button
                       key={sa.id}
                       onClick={() => setActiveSubAgentTab(sa.id)}
-                      className={`flex-1 min-w-[110px] px-2.5 py-1.5 rounded-[8px] text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                         activeSubAgentTab === sa.id 
                           ? 'bg-white text-[#1C1C1E] shadow-2xs border border-[#C7C7CC]/40 font-semibold' 
                           : 'text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-white/40'

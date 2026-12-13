@@ -437,6 +437,95 @@ export const INITIAL_FLEET_DRIVERS: FleetDriver[] = [
         paidDate: '2026-10-01'
       }
     ]
+  },
+  {
+    id: 'drv-roberto-medina',
+    name: 'Roberto Medina',
+    role: 'Commercial Reefer Driver',
+    phone: '(817) 592-1050',
+    email: 'roberto.medina@greenexpressllc.com',
+    cdlNumber: 'TX-49201844',
+    cdlState: 'TX',
+    truckNumber: 'Unit #105 (Volvo VNL 860 · VIN-4V4NC9EJ87)',
+    trailerNumber: 'TLR-54215',
+    assignedTruckNumber: '105',
+    assignedTrailerNumber: '54215',
+    equipmentType: '53ft Reefer',
+    status: 'available',
+    currentLocation: 'San Antonio, TX (H-E-B Distribution Center)',
+    hOSRemainingHours: 10.5,
+    medicalCardExpiry: '2027-11-10',
+    hireDate: '2020-04-12',
+    avatarBg: 'bg-teal-600',
+    pinCode: '1050',
+    payModel: '65% Load Gross',
+    totalMilesDriven: 395000,
+    lifetimeLoadsCount: 298,
+    lifetimeEarnings: 372000,
+    endorsements: ['Class A CDL', 'Tanker (N)', 'Reefer Certified', 'Air Brakes'],
+    preferredLanes: ['DFW ➔ Laredo (I-35 Corridor)', 'San Antonio ➔ Houston Metro', 'Valley Intrastate Produce'],
+    emergencyContactName: 'Elena Medina',
+    emergencyContactPhone: '(817) 592-9905',
+    vaultDocuments: [
+      {
+        id: 'doc-cdl-roberto',
+        title: 'Commercial Driver License (Class A)',
+        type: 'CDL',
+        fileName: 'Roberto_Medina_CDL_TX49201844.pdf',
+        fileSize: '1.7 MB',
+        uploadDate: '2024-06-10',
+        expiryDate: '2028-12-15',
+        status: 'valid',
+        notes: 'Texas CDL-A Commercial with Tanker endorsement.'
+      },
+      {
+        id: 'doc-med-roberto',
+        title: 'DOT Medical Examiner Certificate',
+        type: 'MedicalCard',
+        fileName: 'DOT_Medical_Card_Roberto_Medina.pdf',
+        fileSize: '890 KB',
+        uploadDate: '2025-11-10',
+        expiryDate: '2027-11-10',
+        status: 'valid',
+        notes: 'Clean commercial medical certification.'
+      },
+      {
+        id: 'doc-insp-roberto',
+        title: 'Annual DOT Inspection - Unit #105',
+        type: 'Inspection',
+        fileName: 'Unit105_Volvo_Annual_Inspection.pdf',
+        fileSize: '1.3 MB',
+        uploadDate: '2026-02-05',
+        expiryDate: '2027-02-05',
+        status: 'valid',
+        notes: 'Passed 100%. Thermo King Precedent S-600 reefer certified at -20°F.'
+      }
+    ],
+    driverNotes: [
+      {
+        id: 'note-r1',
+        category: 'preference',
+        title: 'Texas Intrastate Grocery Routes',
+        content: 'Specializes in H-E-B, Sysco, and McLane distribution centers across Texas. Fast dock check-ins.',
+        author: 'Roberto Medina',
+        timestamp: '2026-08-14'
+      }
+    ],
+    settlements: [
+      {
+        id: 'set-r-101',
+        settlementNumber: 'SET-2026-W39-RM',
+        weekEnding: '2026-09-29',
+        loadNumbers: ['GE-774910'],
+        grossRevenue: 3950.00,
+        driverPayRate: 0.65,
+        grossPay: 2567.50,
+        deductionsTotal: 140.00,
+        netPay: 2427.50,
+        status: 'paid',
+        paidDate: '2026-10-01'
+      }
+    ]
   }
 ];
 
